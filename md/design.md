@@ -18,7 +18,7 @@ Bloom looks like Rust. It uses Rust's struct, enum, impl, and fn syntax. The key
 
 ### Types
 
-Types are written as normal Rust types, but can be approximated or replaced with English descriptions:
+Types are written as normal Rust types:
 
 ```
 struct Card {
@@ -39,14 +39,6 @@ enum CardResult {
 }
 ```
 
-Fields can use `/* */` in place of a type when the exact type isn't important yet:
-
-```
-struct Record {
-    dates: /* list of dates when the question was asked */,
-}
-```
-
 ### Functions
 
 Function signatures are written in Rust syntax. Function bodies are replaced with `/* */` comments describing intent:
@@ -60,7 +52,7 @@ impl Card {
 }
 ```
 
-The `/* */` block is the key mechanism. It can appear anywhere Rust code would go — in function bodies, in type positions, in expressions. It means "here is what this should do/be, in English."
+The `/* */` block is the key mechanism in function bodies. It means "here is what this should do, in English."
 
 ## Interpreter
 
@@ -86,7 +78,7 @@ The interpreter is built on [determinishtic](https://github.com/symposium-dev/de
 ## Design Principles
 
 - Bloom should look like Rust. If you know Rust, you can read Bloom.
-- `/* */` is the escape hatch from code into English. It can go anywhere.
+- `/* */` is the escape hatch from code into English, used in function bodies to describe intent.
 - Type signatures should be simplified and sometimes approximated. Precision is not the goal; legibility is.
 - Bloom is not a spec. It's a map. It shows you the shape of the code so you can stay oriented.
 - If you can't write the Bloom for a feature in 10 minutes, the feature is too big or the Bloom is too detailed.

@@ -1,5 +1,5 @@
+mod bloom_map;
 mod parse;
-mod program;
 
 use std::path::PathBuf;
 
@@ -10,9 +10,9 @@ fn main() -> anyhow::Result<()> {
         .unwrap_or_else(|| PathBuf::from("examples/flashcards.bloom"));
 
     let source = std::fs::read_to_string(&path)?;
-    let program = parse::parse_bloom(&source)?;
+    let map = parse::parse_bloom(&source)?;
 
-    println!("{program:#?}");
+    println!("{map:#?}");
 
     Ok(())
 }

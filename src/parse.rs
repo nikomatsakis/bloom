@@ -1,9 +1,13 @@
 use anyhow::Context;
 use tree_sitter::{Node, Parser};
 
-use crate::program::*;
+use crate::bloom_map::*;
 
-pub fn parse_bloom(source: &str) -> anyhow::Result<BloomProgram> {
+/// Types that get "unwrapped" to their inner type in pattern simplification.
+/// `&Card`, `Box<Card>`, `Arc<Card>`, `Rc<Card>` all simplify to `Card`.
+const WRAPPER_TYPES: &[&str] = &["Box", "Arc", "Rc"];
+
+pub fn parse_bloom(source: &str) -> anyhow::Result<BloomMap> {
     let mut parser = Parser::new();
     parser
         .set_language(&tree_sitter_rust::LANGUAGE.into())
@@ -12,185 +16,191 @@ pub fn parse_bloom(source: &str) -> anyhow::Result<BloomProgram> {
     let tree = parser.parse(source, None).context("tree-sitter parse failed")?;
     let root = tree.root_node();
 
-    let mut program = BloomProgram {
-        structs: Vec::new(),
-        enums: Vec::new(),
-        functions: Vec::new(),
-        impl_blocks: Vec::new(),
-    };
+    let items = extract_items(root, source)?;
 
-    let mut cursor = root.walk();
-    for child in root.children(&mut cursor) {
-        match child.kind() {
-            "struct_item" => program.structs.push(extract_struct(child, source)?),
-            "enum_item" => program.enums.push(extract_enum(child, source)?),
-            "impl_item" => program.impl_blocks.push(extract_impl(child, source)?),
-            "function_item" => program.functions.push(extract_fn(child, source)?),
-            _ => {}
-        }
-    }
-
-    Ok(program)
+    Ok(BloomMap {
+        source: source.to_string(),
+        items,
+    })
 }
 
 fn node_text<'a>(node: Node, source: &'a str) -> &'a str {
     &source[node.start_byte()..node.end_byte()]
 }
 
-fn extract_struct(node: Node, source: &str) -> anyhow::Result<BloomStruct> {
-    let name = node
-        .child_by_field_name("name")
-        .context("struct missing name")?;
-    let name = node_text(name, source).to_string();
+fn node_span(node: Node) -> std::ops::Range<usize> {
+    node.start_byte()..node.end_byte()
+}
 
-    let mut fields = Vec::new();
-    if let Some(body) = node.child_by_field_name("body") {
-        // body is a field_declaration_list
-        let mut cursor = body.walk();
-        for child in body.children(&mut cursor) {
-            if child.kind() == "field_declaration" {
-                fields.push(extract_field(child, source)?);
-            }
+/// Extract all top-level items from a node's children.
+fn extract_items(parent: Node, source: &str) -> anyhow::Result<Vec<Item>> {
+    let mut items = Vec::new();
+    let mut cursor = parent.walk();
+    for child in parent.children(&mut cursor) {
+        if let Some(item) = extract_item(child, source)? {
+            items.push(item);
         }
     }
-
-    Ok(BloomStruct { name, fields })
+    Ok(items)
 }
 
-fn extract_field(node: Node, source: &str) -> anyhow::Result<BloomField> {
-    let name = node
-        .child_by_field_name("name")
-        .context("field missing name")?;
-    let name = node_text(name, source).to_string();
+/// Try to extract an Item from a tree-sitter node.
+fn extract_item(node: Node, source: &str) -> anyhow::Result<Option<Item>> {
+    match node.kind() {
+        "struct_item" => {
+            let name = node
+                .child_by_field_name("name")
+                .context("struct missing name")?;
+            Ok(Some(Item {
+                kind: ItemKind::Struct {
+                    name: node_text(name, source).to_string(),
+                },
+                span: node_span(node),
+                children: Vec::new(),
+            }))
+        }
 
-    let ty = node
-        .child_by_field_name("type")
-        .context("field missing type")?;
-    let ty = node_text(ty, source).to_string();
+        "enum_item" => {
+            let name = node
+                .child_by_field_name("name")
+                .context("enum missing name")?;
+            Ok(Some(Item {
+                kind: ItemKind::Enum {
+                    name: node_text(name, source).to_string(),
+                },
+                span: node_span(node),
+                children: Vec::new(),
+            }))
+        }
 
-    Ok(BloomField { name, ty })
+        "function_item" => {
+            let name = node
+                .child_by_field_name("name")
+                .context("function missing name")?;
+            Ok(Some(Item {
+                kind: ItemKind::Fn {
+                    name: node_text(name, source).to_string(),
+                },
+                span: node_span(node),
+                children: Vec::new(),
+            }))
+        }
+
+        "trait_item" => {
+            let name = node
+                .child_by_field_name("name")
+                .context("trait missing name")?;
+            let children = extract_body_items(node, source)?;
+            Ok(Some(Item {
+                kind: ItemKind::Trait {
+                    name: node_text(name, source).to_string(),
+                },
+                span: node_span(node),
+                children,
+            }))
+        }
+
+        "impl_item" => {
+            let type_node = node
+                .child_by_field_name("type")
+                .context("impl missing type")?;
+            let self_type = extract_type(type_node, source);
+
+            let trait_name = node
+                .child_by_field_name("trait")
+                .map(|n| extract_type(n, source));
+
+            let children = extract_body_items(node, source)?;
+
+            Ok(Some(Item {
+                kind: ItemKind::Impl {
+                    trait_name,
+                    self_type,
+                },
+                span: node_span(node),
+                children,
+            }))
+        }
+
+        _ => Ok(None),
+    }
 }
 
-fn extract_enum(node: Node, source: &str) -> anyhow::Result<BloomEnum> {
-    let name = node
-        .child_by_field_name("name")
-        .context("enum missing name")?;
-    let name = node_text(name, source).to_string();
+/// Extract child items from an impl or trait body (declaration_list).
+fn extract_body_items(node: Node, source: &str) -> anyhow::Result<Vec<Item>> {
+    match node.child_by_field_name("body") {
+        Some(body) => extract_items(body, source),
+        None => Ok(Vec::new()),
+    }
+}
 
-    let mut variants = Vec::new();
-    if let Some(body) = node.child_by_field_name("body") {
-        // body is an enum_variant_list
-        let mut cursor = body.walk();
-        for child in body.children(&mut cursor) {
-            if child.kind() == "enum_variant" {
-                variants.push(extract_variant(child, source)?);
+/// Extract a Type from a tree-sitter type node.
+fn extract_type(node: Node, source: &str) -> Type {
+    Type {
+        pattern: extract_type_pattern(node, source),
+        span: node_span(node),
+    }
+}
+
+/// Extract a simplified TypePattern from a tree-sitter type node.
+fn extract_type_pattern(node: Node, source: &str) -> TypePattern {
+    match node.kind() {
+        "type_identifier" | "primitive_type" => {
+            TypePattern::Name(node_text(node, source).to_string(), Vec::new())
+        }
+
+        "scoped_type_identifier" => {
+            // e.g., std::collections::HashMap — use the full text as the name
+            TypePattern::Name(node_text(node, source).to_string(), Vec::new())
+        }
+
+        "generic_type" => {
+            let type_node = node.child_by_field_name("type");
+            let type_args_node = node.child_by_field_name("type_arguments");
+
+            let name = type_node
+                .map(|n| node_text(n, source).to_string())
+                .unwrap_or_else(|| node_text(node, source).to_string());
+
+            let args: Vec<TypePattern> = type_args_node
+                .map(|args| {
+                    let mut cursor = args.walk();
+                    args.children(&mut cursor)
+                        .filter(|c| c.is_named() && c.kind() != "lifetime")
+                        .map(|c| extract_type_pattern(c, source))
+                        .collect()
+                })
+                .unwrap_or_default();
+
+            // Unwrap wrapper types: Box<T>, Arc<T>, Rc<T> → T
+            if WRAPPER_TYPES.contains(&name.as_str()) && args.len() == 1 {
+                return args.into_iter().next().unwrap();
+            }
+
+            TypePattern::Name(name, args)
+        }
+
+        "reference_type" => {
+            // &T or &mut T → just T's pattern
+            match node.child_by_field_name("type") {
+                Some(inner) => extract_type_pattern(inner, source),
+                None => TypePattern::Other(node_text(node, source).to_string()),
             }
         }
-    }
 
-    Ok(BloomEnum { name, variants })
-}
-
-fn extract_variant(node: Node, source: &str) -> anyhow::Result<BloomVariant> {
-    let name = node
-        .child_by_field_name("name")
-        .context("variant missing name")?;
-    let name = node_text(name, source).to_string();
-
-    // For now, only handle unit variants and tuple/struct variants
-    let mut fields = Vec::new();
-    if let Some(body) = node.child_by_field_name("body") {
-        let mut cursor = body.walk();
-        for child in body.children(&mut cursor) {
-            if child.kind() == "field_declaration" {
-                fields.push(extract_field(child, source)?);
-            }
+        "tuple_type" => {
+            let mut cursor = node.walk();
+            let elements: Vec<TypePattern> = node
+                .children(&mut cursor)
+                .filter(|c| c.is_named())
+                .map(|c| extract_type_pattern(c, source))
+                .collect();
+            TypePattern::Tuple(elements)
         }
+
+        // Anything we don't handle specifically
+        _ => TypePattern::Other(node_text(node, source).to_string()),
     }
-
-    Ok(BloomVariant { name, fields })
-}
-
-fn extract_impl(node: Node, source: &str) -> anyhow::Result<BloomImpl> {
-    let type_node = node
-        .child_by_field_name("type")
-        .context("impl missing type")?;
-    let type_name = node_text(type_node, source).to_string();
-
-    let mut methods = Vec::new();
-    if let Some(body) = node.child_by_field_name("body") {
-        // body is a declaration_list
-        let mut cursor = body.walk();
-        for child in body.children(&mut cursor) {
-            if child.kind() == "function_item" {
-                methods.push(extract_fn(child, source)?);
-            }
-        }
-    }
-
-    Ok(BloomImpl { type_name, methods })
-}
-
-fn extract_fn(node: Node, source: &str) -> anyhow::Result<BloomFn> {
-    let name = node
-        .child_by_field_name("name")
-        .context("function missing name")?;
-    let name = node_text(name, source).to_string();
-
-    let params = match node.child_by_field_name("parameters") {
-        Some(params_node) => extract_params(params_node, source)?,
-        None => Vec::new(),
-    };
-
-    let return_type = node
-        .child_by_field_name("return_type")
-        .map(|n| node_text(n, source).to_string());
-
-    let body_node = node
-        .child_by_field_name("body")
-        .context("function missing body")?;
-    let body = extract_body(body_node, source);
-
-    Ok(BloomFn {
-        name,
-        params,
-        return_type,
-        body,
-    })
-}
-
-fn extract_params(node: Node, source: &str) -> anyhow::Result<Vec<BloomParam>> {
-    let mut params = Vec::new();
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        match child.kind() {
-            "parameter" => {
-                let name = child
-                    .child_by_field_name("pattern")
-                    .context("parameter missing pattern")?;
-                let name = node_text(name, source).to_string();
-
-                let ty = child
-                    .child_by_field_name("type")
-                    .context("parameter missing type")?;
-                let ty = node_text(ty, source).to_string();
-
-                params.push(BloomParam { name, ty });
-            }
-            "self_parameter" => {
-                params.push(BloomParam {
-                    name: "self".to_string(),
-                    ty: "Self".to_string(),
-                });
-            }
-            _ => {}
-        }
-    }
-    Ok(params)
-}
-
-fn extract_body(block: Node, source: &str) -> String {
-    node_text(block, source).to_string()
 }
 
 #[cfg(test)]
@@ -199,8 +209,8 @@ mod tests {
     use expect_test::{expect, expect_file};
 
     fn check(source: &str, expected: expect_test::Expect) {
-        let p = parse_bloom(source).unwrap();
-        expected.assert_debug_eq(&p);
+        let map = parse_bloom(source).unwrap();
+        expected.assert_debug_eq(&map);
     }
 
     #[test]
@@ -208,25 +218,17 @@ mod tests {
         check(
             "struct Foo { x: u32, y: String }",
             expect![[r#"
-                BloomProgram {
-                    structs: [
-                        BloomStruct {
-                            name: "Foo",
-                            fields: [
-                                BloomField {
-                                    name: "x",
-                                    ty: "u32",
-                                },
-                                BloomField {
-                                    name: "y",
-                                    ty: "String",
-                                },
-                            ],
+                BloomMap {
+                    source: "struct Foo { x: u32, y: String }",
+                    items: [
+                        Item {
+                            kind: Struct {
+                                name: "Foo",
+                            },
+                            span: 0..32,
+                            children: [],
                         },
                     ],
-                    enums: [],
-                    functions: [],
-                    impl_blocks: [],
                 }
             "#]],
         );
@@ -237,80 +239,38 @@ mod tests {
         check(
             "enum Color { Red, Green, Blue }",
             expect![[r#"
-                BloomProgram {
-                    structs: [],
-                    enums: [
-                        BloomEnum {
-                            name: "Color",
-                            variants: [
-                                BloomVariant {
-                                    name: "Red",
-                                    fields: [],
-                                },
-                                BloomVariant {
-                                    name: "Green",
-                                    fields: [],
-                                },
-                                BloomVariant {
-                                    name: "Blue",
-                                    fields: [],
-                                },
-                            ],
+                BloomMap {
+                    source: "enum Color { Red, Green, Blue }",
+                    items: [
+                        Item {
+                            kind: Enum {
+                                name: "Color",
+                            },
+                            span: 0..31,
+                            children: [],
                         },
                     ],
-                    functions: [],
-                    impl_blocks: [],
                 }
             "#]],
         );
     }
 
     #[test]
-    fn parse_function_with_comment_body() {
+    fn parse_function() {
         check(
             "fn greet(name: &str) -> String { /* say hello to the person */ }",
             expect![[r#"
-                BloomProgram {
-                    structs: [],
-                    enums: [],
-                    functions: [
-                        BloomFn {
-                            name: "greet",
-                            params: [
-                                BloomParam {
-                                    name: "name",
-                                    ty: "&str",
-                                },
-                            ],
-                            return_type: Some(
-                                "String",
-                            ),
-                            body: "{ /* say hello to the person */ }",
+                BloomMap {
+                    source: "fn greet(name: &str) -> String { /* say hello to the person */ }",
+                    items: [
+                        Item {
+                            kind: Fn {
+                                name: "greet",
+                            },
+                            span: 0..64,
+                            children: [],
                         },
                     ],
-                    impl_blocks: [],
-                }
-            "#]],
-        );
-    }
-
-    #[test]
-    fn parse_function_no_return_type() {
-        check(
-            "fn main() { /* do the thing */ }",
-            expect![[r#"
-                BloomProgram {
-                    structs: [],
-                    enums: [],
-                    functions: [
-                        BloomFn {
-                            name: "main",
-                            params: [],
-                            return_type: None,
-                            body: "{ /* do the thing */ }",
-                        },
-                    ],
-                    impl_blocks: [],
                 }
             "#]],
         );
@@ -320,37 +280,35 @@ mod tests {
     fn parse_impl_block() {
         check(
             r#"
-            impl Card {
-                fn judge(&self, response: &str) -> bool {
-                    /* check if response matches */
-                }
-            }
+impl Card {
+    fn judge(&self, response: &str) -> bool {
+        /* check if response matches */
+    }
+}
             "#,
             expect![[r#"
-                BloomProgram {
-                    structs: [],
-                    enums: [],
-                    functions: [],
-                    impl_blocks: [
-                        BloomImpl {
-                            type_name: "Card",
-                            methods: [
-                                BloomFn {
-                                    name: "judge",
-                                    params: [
-                                        BloomParam {
-                                            name: "self",
-                                            ty: "Self",
-                                        },
-                                        BloomParam {
-                                            name: "response",
-                                            ty: "&str",
-                                        },
-                                    ],
-                                    return_type: Some(
-                                        "bool",
+                BloomMap {
+                    source: "\nimpl Card {\n    fn judge(&self, response: &str) -> bool {\n        /* check if response matches */\n    }\n}\n            ",
+                    items: [
+                        Item {
+                            kind: Impl {
+                                trait_name: None,
+                                self_type: Type {
+                                    pattern: Name(
+                                        "Card",
+                                        [],
                                     ),
-                                    body: "{\n                    /* check if response matches */\n                }",
+                                    span: 6..10,
+                                },
+                            },
+                            span: 1..106,
+                            children: [
+                                Item {
+                                    kind: Fn {
+                                        name: "judge",
+                                    },
+                                    span: 17..104,
+                                    children: [],
                                 },
                             ],
                         },
@@ -361,57 +319,205 @@ mod tests {
     }
 
     #[test]
-    fn parse_multiline_comment_body() {
+    fn parse_trait_impl() {
         check(
             r#"
-            fn do_stuff() {
-                /* this is a longer description
-                   that spans multiple lines
-                   and has plenty of detail */
-            }
+impl Display for Card {
+    fn fmt(&self) -> String {
+        /* format the card */
+    }
+}
             "#,
             expect![[r#"
-                BloomProgram {
-                    structs: [],
-                    enums: [],
-                    functions: [
-                        BloomFn {
-                            name: "do_stuff",
-                            params: [],
-                            return_type: None,
-                            body: "{\n                /* this is a longer description\n                   that spans multiple lines\n                   and has plenty of detail */\n            }",
+                BloomMap {
+                    source: "\nimpl Display for Card {\n    fn fmt(&self) -> String {\n        /* format the card */\n    }\n}\n            ",
+                    items: [
+                        Item {
+                            kind: Impl {
+                                trait_name: Some(
+                                    Type {
+                                        pattern: Name(
+                                            "Display",
+                                            [],
+                                        ),
+                                        span: 6..13,
+                                    },
+                                ),
+                                self_type: Type {
+                                    pattern: Name(
+                                        "Card",
+                                        [],
+                                    ),
+                                    span: 18..22,
+                                },
+                            },
+                            span: 1..92,
+                            children: [
+                                Item {
+                                    kind: Fn {
+                                        name: "fmt",
+                                    },
+                                    span: 29..90,
+                                    children: [],
+                                },
+                            ],
                         },
                     ],
-                    impl_blocks: [],
                 }
             "#]],
         );
     }
 
     #[test]
-    fn parse_generic_types() {
+    fn type_simplification_reference() {
+        // &Card should simplify to Card
         check(
-            "fn process(items: Vec<Card>) -> HashMap<String, Vec<u32>> { /* do it */ }",
+            "impl Foo for &Card {}",
             expect![[r#"
-                BloomProgram {
-                    structs: [],
-                    enums: [],
-                    functions: [
-                        BloomFn {
-                            name: "process",
-                            params: [
-                                BloomParam {
-                                    name: "items",
-                                    ty: "Vec<Card>",
+                BloomMap {
+                    source: "impl Foo for &Card {}",
+                    items: [
+                        Item {
+                            kind: Impl {
+                                trait_name: Some(
+                                    Type {
+                                        pattern: Name(
+                                            "Foo",
+                                            [],
+                                        ),
+                                        span: 5..8,
+                                    },
+                                ),
+                                self_type: Type {
+                                    pattern: Name(
+                                        "Card",
+                                        [],
+                                    ),
+                                    span: 13..18,
                                 },
-                            ],
-                            return_type: Some(
-                                "HashMap<String, Vec<u32>>",
-                            ),
-                            body: "{ /* do it */ }",
+                            },
+                            span: 0..21,
+                            children: [],
                         },
                     ],
-                    impl_blocks: [],
+                }
+            "#]],
+        );
+    }
+
+    #[test]
+    fn type_simplification_box() {
+        // Box<Card> should simplify to Card
+        check(
+            "impl Foo for Box<Card> {}",
+            expect![[r#"
+                BloomMap {
+                    source: "impl Foo for Box<Card> {}",
+                    items: [
+                        Item {
+                            kind: Impl {
+                                trait_name: Some(
+                                    Type {
+                                        pattern: Name(
+                                            "Foo",
+                                            [],
+                                        ),
+                                        span: 5..8,
+                                    },
+                                ),
+                                self_type: Type {
+                                    pattern: Name(
+                                        "Card",
+                                        [],
+                                    ),
+                                    span: 13..22,
+                                },
+                            },
+                            span: 0..25,
+                            children: [],
+                        },
+                    ],
+                }
+            "#]],
+        );
+    }
+
+    #[test]
+    fn type_generics_preserved() {
+        // HashMap<String, Card> keeps its generics
+        check(
+            "impl Foo for HashMap<String, Card> {}",
+            expect![[r#"
+                BloomMap {
+                    source: "impl Foo for HashMap<String, Card> {}",
+                    items: [
+                        Item {
+                            kind: Impl {
+                                trait_name: Some(
+                                    Type {
+                                        pattern: Name(
+                                            "Foo",
+                                            [],
+                                        ),
+                                        span: 5..8,
+                                    },
+                                ),
+                                self_type: Type {
+                                    pattern: Name(
+                                        "HashMap",
+                                        [
+                                            Name(
+                                                "String",
+                                                [],
+                                            ),
+                                            Name(
+                                                "Card",
+                                                [],
+                                            ),
+                                        ],
+                                    ),
+                                    span: 13..34,
+                                },
+                            },
+                            span: 0..37,
+                            children: [],
+                        },
+                    ],
+                }
+            "#]],
+        );
+    }
+
+    #[test]
+    fn parse_trait() {
+        check(
+            r#"
+trait Reviewable {
+    fn review(&self) -> String {
+        /* review this item */
+    }
+}
+            "#,
+            expect![[r#"
+                BloomMap {
+                    source: "\ntrait Reviewable {\n    fn review(&self) -> String {\n        /* review this item */\n    }\n}\n            ",
+                    items: [
+                        Item {
+                            kind: Trait {
+                                name: "Reviewable",
+                            },
+                            span: 1..91,
+                            children: [
+                                Item {
+                                    kind: Fn {
+                                        name: "review",
+                                    },
+                                    span: 24..89,
+                                    children: [],
+                                },
+                            ],
+                        },
+                    ],
                 }
             "#]],
         );
@@ -420,7 +526,7 @@ mod tests {
     #[test]
     fn parse_full_program() {
         let src = std::fs::read_to_string("examples/flashcards.bloom").unwrap();
-        let p = parse_bloom(&src).unwrap();
-        expect_file!["../tests/expect/flashcards.txt"].assert_debug_eq(&p);
+        let map = parse_bloom(&src).unwrap();
+        expect_file!["../tests/expect/flashcards.txt"].assert_debug_eq(&map);
     }
 }

@@ -1,107 +1,69 @@
-BloomProgram {
-    structs: [
-        BloomStruct {
-            name: "Card",
-            fields: [
-                BloomField {
-                    name: "question",
-                    ty: "String",
-                },
-                BloomField {
-                    name: "answer",
-                    ty: "String",
-                },
-            ],
+BloomMap {
+    source: "struct Card {\n    question: String,\n    answer: String,\n}\n\nstruct CardRecord {\n    card_id: Uuid,\n    asked_on: Date,\n    result: CardResult,\n}\n\nenum CardResult {\n    Correct,\n    Incorrect,\n}\n\nimpl Card {\n    fn judge(&self, response: &str) -> CardResult {\n        /* determine whether the response matches the answer,\n           accounting for typos and common spelling variations */\n    }\n\n    fn hint(&self) -> String {\n        /* return a short hint for the question without giving\n           away the full answer */\n    }\n}\n\nfn quiz(cards: Vec<Card>) -> Vec<CardResult> {\n    /* for each card, print the question, ask the user for a response,\n       then call card.judge(response) and collect the results */\n}\n\nfn main() {\n    /* create 3 example flashcards about world capitals,\n       run quiz(cards), then print how many the user got correct */\n}\n",
+    items: [
+        Item {
+            kind: Struct {
+                name: "Card",
+            },
+            span: 0..57,
+            children: [],
         },
-        BloomStruct {
-            name: "CardRecord",
-            fields: [
-                BloomField {
-                    name: "card_id",
-                    ty: "Uuid",
-                },
-                BloomField {
-                    name: "asked_on",
-                    ty: "Date",
-                },
-                BloomField {
-                    name: "result",
-                    ty: "CardResult",
-                },
-            ],
+        Item {
+            kind: Struct {
+                name: "CardRecord",
+            },
+            span: 59..143,
+            children: [],
         },
-    ],
-    enums: [
-        BloomEnum {
-            name: "CardResult",
-            variants: [
-                BloomVariant {
-                    name: "Correct",
-                    fields: [],
-                },
-                BloomVariant {
-                    name: "Incorrect",
-                    fields: [],
-                },
-            ],
+        Item {
+            kind: Enum {
+                name: "CardResult",
+            },
+            span: 145..192,
+            children: [],
         },
-    ],
-    functions: [
-        BloomFn {
-            name: "quiz",
-            params: [
-                BloomParam {
-                    name: "cards",
-                    ty: "Vec<Card>",
-                },
-            ],
-            return_type: Some(
-                "Vec<CardResult>",
-            ),
-            body: "{\n    /* for each card, print the question, ask the user for a response,\n       then call card.judge(response) and collect the results */\n}",
-        },
-        BloomFn {
-            name: "main",
-            params: [],
-            return_type: None,
-            body: "{\n    /* create 3 example flashcards about world capitals,\n       run quiz(cards), then print how many the user got correct */\n}",
-        },
-    ],
-    impl_blocks: [
-        BloomImpl {
-            type_name: "Card",
-            methods: [
-                BloomFn {
-                    name: "judge",
-                    params: [
-                        BloomParam {
-                            name: "self",
-                            ty: "Self",
-                        },
-                        BloomParam {
-                            name: "response",
-                            ty: "&str",
-                        },
-                    ],
-                    return_type: Some(
-                        "CardResult",
+        Item {
+            kind: Impl {
+                trait_name: None,
+                self_type: Type {
+                    pattern: Name(
+                        "Card",
+                        [],
                     ),
-                    body: "{\n        /* determine whether the response matches the answer,\n           accounting for typos and common spelling variations */\n    }",
+                    span: 199..203,
                 },
-                BloomFn {
-                    name: "hint",
-                    params: [
-                        BloomParam {
-                            name: "self",
-                            ty: "Self",
-                        },
-                    ],
-                    return_type: Some(
-                        "String",
-                    ),
-                    body: "{\n        /* return a short hint for the question without giving\n           away the full answer */\n    }",
+            },
+            span: 194..529,
+            children: [
+                Item {
+                    kind: Fn {
+                        name: "judge",
+                    },
+                    span: 210..391,
+                    children: [],
+                },
+                Item {
+                    kind: Fn {
+                        name: "hint",
+                    },
+                    span: 397..527,
+                    children: [],
                 },
             ],
+        },
+        Item {
+            kind: Fn {
+                name: "quiz",
+            },
+            span: 531..715,
+            children: [],
+        },
+        Item {
+            kind: Fn {
+                name: "main",
+            },
+            span: 717..855,
+            children: [],
         },
     ],
 }

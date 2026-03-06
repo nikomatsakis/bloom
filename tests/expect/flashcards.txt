@@ -1,0 +1,107 @@
+BloomProgram {
+    structs: [
+        BloomStruct {
+            name: "Card",
+            fields: [
+                BloomField {
+                    name: "question",
+                    ty: "String",
+                },
+                BloomField {
+                    name: "answer",
+                    ty: "String",
+                },
+            ],
+        },
+        BloomStruct {
+            name: "CardRecord",
+            fields: [
+                BloomField {
+                    name: "card_id",
+                    ty: "Uuid",
+                },
+                BloomField {
+                    name: "asked_on",
+                    ty: "Date",
+                },
+                BloomField {
+                    name: "result",
+                    ty: "CardResult",
+                },
+            ],
+        },
+    ],
+    enums: [
+        BloomEnum {
+            name: "CardResult",
+            variants: [
+                BloomVariant {
+                    name: "Correct",
+                    fields: [],
+                },
+                BloomVariant {
+                    name: "Incorrect",
+                    fields: [],
+                },
+            ],
+        },
+    ],
+    functions: [
+        BloomFn {
+            name: "quiz",
+            params: [
+                BloomParam {
+                    name: "cards",
+                    ty: "Vec<Card>",
+                },
+            ],
+            return_type: Some(
+                "Vec<CardResult>",
+            ),
+            body: "{\n    /* for each card, print the question, ask the user for a response,\n       then call card.judge(response) and collect the results */\n}",
+        },
+        BloomFn {
+            name: "main",
+            params: [],
+            return_type: None,
+            body: "{\n    /* create 3 example flashcards about world capitals,\n       run quiz(cards), then print how many the user got correct */\n}",
+        },
+    ],
+    impl_blocks: [
+        BloomImpl {
+            type_name: "Card",
+            methods: [
+                BloomFn {
+                    name: "judge",
+                    params: [
+                        BloomParam {
+                            name: "self",
+                            ty: "Self",
+                        },
+                        BloomParam {
+                            name: "response",
+                            ty: "&str",
+                        },
+                    ],
+                    return_type: Some(
+                        "CardResult",
+                    ),
+                    body: "{\n        /* determine whether the response matches the answer,\n           accounting for typos and common spelling variations */\n    }",
+                },
+                BloomFn {
+                    name: "hint",
+                    params: [
+                        BloomParam {
+                            name: "self",
+                            ty: "Self",
+                        },
+                    ],
+                    return_type: Some(
+                        "String",
+                    ),
+                    body: "{\n        /* return a short hint for the question without giving\n           away the full answer */\n    }",
+                },
+            ],
+        },
+    ],
+}

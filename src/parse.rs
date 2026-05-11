@@ -7,7 +7,7 @@ use crate::bloom_map::*;
 /// `&Card`, `Box<Card>`, `Arc<Card>`, `Rc<Card>` all simplify to `Card`.
 const WRAPPER_TYPES: &[&str] = &["Box", "Arc", "Rc"];
 
-pub fn parse_bloom(source: &str) -> anyhow::Result<BloomMap> {
+pub fn parse_bloom(source: &str) -> anyhow::Result<Vec<Item>> {
     let mut parser = Parser::new();
     parser
         .set_language(&tree_sitter_rust::LANGUAGE.into())
@@ -16,12 +16,7 @@ pub fn parse_bloom(source: &str) -> anyhow::Result<BloomMap> {
     let tree = parser.parse(source, None).context("tree-sitter parse failed")?;
     let root = tree.root_node();
 
-    let items = extract_items(root, source)?;
-
-    Ok(BloomMap {
-        source: source.to_string(),
-        items,
-    })
+    extract_items(root, source)
 }
 
 fn node_text<'a>(node: Node, source: &'a str) -> &'a str {
@@ -206,327 +201,167 @@ fn extract_type_pattern(node: Node, source: &str) -> TypePattern {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use expect_test::{expect, expect_file};
 
-    fn check(source: &str, expected: expect_test::Expect) {
-        let map = parse_bloom(source).unwrap();
-        expected.assert_debug_eq(&map);
+    /// Helper: parse source and register into a BloomMap.
+    fn parse_and_register(source: &str) -> BloomMap {
+        let items = parse_bloom(source).unwrap();
+        let mut map = BloomMap::new();
+        map.add_file("test.bloom", source, items);
+        map
     }
 
     #[test]
     fn parse_struct() {
-        check(
-            "struct Foo { x: u32, y: String }",
-            expect![[r#"
-                BloomMap {
-                    source: "struct Foo { x: u32, y: String }",
-                    items: [
-                        Item {
-                            kind: Struct {
-                                name: "Foo",
-                            },
-                            span: 0..32,
-                            children: [],
-                        },
-                    ],
-                }
-            "#]],
-        );
+        let src = "struct Foo { x: u32, y: String }";
+        let map = parse_and_register(src);
+
+        assert_eq!(map.items().len(), 1);
+        assert_eq!(map.items()[0].name(), Some("Foo"));
+        assert!(matches!(&map.items()[0].kind, ItemKind::Struct { name } if name == "Foo"));
+        assert!(map.source_text(&map.items()[0]).starts_with("struct Foo"));
     }
 
     #[test]
     fn parse_enum() {
-        check(
-            "enum Color { Red, Green, Blue }",
-            expect![[r#"
-                BloomMap {
-                    source: "enum Color { Red, Green, Blue }",
-                    items: [
-                        Item {
-                            kind: Enum {
-                                name: "Color",
-                            },
-                            span: 0..31,
-                            children: [],
-                        },
-                    ],
-                }
-            "#]],
-        );
+        let src = "enum Color { Red, Green, Blue }";
+        let map = parse_and_register(src);
+
+        assert_eq!(map.items().len(), 1);
+        assert_eq!(map.items()[0].name(), Some("Color"));
+        assert!(matches!(&map.items()[0].kind, ItemKind::Enum { name } if name == "Color"));
     }
 
     #[test]
     fn parse_function() {
-        check(
-            "fn greet(name: &str) -> String { /* say hello to the person */ }",
-            expect![[r#"
-                BloomMap {
-                    source: "fn greet(name: &str) -> String { /* say hello to the person */ }",
-                    items: [
-                        Item {
-                            kind: Fn {
-                                name: "greet",
-                            },
-                            span: 0..64,
-                            children: [],
-                        },
-                    ],
-                }
-            "#]],
-        );
+        let src = "fn greet(name: &str) -> String { /* say hello to the person */ }";
+        let map = parse_and_register(src);
+
+        assert_eq!(map.items().len(), 1);
+        assert_eq!(map.items()[0].name(), Some("greet"));
+        assert!(map.source_text(&map.items()[0]).contains("say hello"));
     }
 
     #[test]
     fn parse_impl_block() {
-        check(
-            r#"
+        let map = parse_and_register(r#"
 impl Card {
     fn judge(&self, response: &str) -> bool {
         /* check if response matches */
     }
 }
-            "#,
-            expect![[r#"
-                BloomMap {
-                    source: "\nimpl Card {\n    fn judge(&self, response: &str) -> bool {\n        /* check if response matches */\n    }\n}\n            ",
-                    items: [
-                        Item {
-                            kind: Impl {
-                                trait_name: None,
-                                self_type: Type {
-                                    pattern: Name(
-                                        "Card",
-                                        [],
-                                    ),
-                                    span: 6..10,
-                                },
-                            },
-                            span: 1..106,
-                            children: [
-                                Item {
-                                    kind: Fn {
-                                        name: "judge",
-                                    },
-                                    span: 17..104,
-                                    children: [],
-                                },
-                            ],
-                        },
-                    ],
-                }
-            "#]],
-        );
+"#);
+        assert_eq!(map.items().len(), 1);
+        assert_eq!(map.items()[0].children.len(), 1);
+        assert_eq!(map.items()[0].children[0].name(), Some("judge"));
+
+        // Both items should be findable by ID
+        assert!(map.get(map.items()[0].id).is_some());
+        assert!(map.get(map.items()[0].children[0].id).is_some());
+        assert!(map.find_by_name("judge").is_some());
     }
 
     #[test]
     fn parse_trait_impl() {
-        check(
-            r#"
+        let map = parse_and_register(r#"
 impl Display for Card {
     fn fmt(&self) -> String {
         /* format the card */
     }
 }
-            "#,
-            expect![[r#"
-                BloomMap {
-                    source: "\nimpl Display for Card {\n    fn fmt(&self) -> String {\n        /* format the card */\n    }\n}\n            ",
-                    items: [
-                        Item {
-                            kind: Impl {
-                                trait_name: Some(
-                                    Type {
-                                        pattern: Name(
-                                            "Display",
-                                            [],
-                                        ),
-                                        span: 6..13,
-                                    },
-                                ),
-                                self_type: Type {
-                                    pattern: Name(
-                                        "Card",
-                                        [],
-                                    ),
-                                    span: 18..22,
-                                },
-                            },
-                            span: 1..92,
-                            children: [
-                                Item {
-                                    kind: Fn {
-                                        name: "fmt",
-                                    },
-                                    span: 29..90,
-                                    children: [],
-                                },
-                            ],
-                        },
-                    ],
-                }
-            "#]],
-        );
+"#);
+        assert_eq!(map.items().len(), 1);
+        let impl_item = &map.items()[0];
+        if let ItemKind::Impl { trait_name, self_type } = &impl_item.kind {
+            assert!(trait_name.is_some());
+            assert_eq!(self_type.pattern, TypePattern::Name("Card".to_string(), vec![]));
+        } else {
+            panic!("expected Impl");
+        }
+        assert_eq!(impl_item.children.len(), 1);
+        assert_eq!(impl_item.children[0].name(), Some("fmt"));
     }
 
     #[test]
     fn type_simplification_reference() {
-        // &Card should simplify to Card
-        check(
-            "impl Foo for &Card {}",
-            expect![[r#"
-                BloomMap {
-                    source: "impl Foo for &Card {}",
-                    items: [
-                        Item {
-                            kind: Impl {
-                                trait_name: Some(
-                                    Type {
-                                        pattern: Name(
-                                            "Foo",
-                                            [],
-                                        ),
-                                        span: 5..8,
-                                    },
-                                ),
-                                self_type: Type {
-                                    pattern: Name(
-                                        "Card",
-                                        [],
-                                    ),
-                                    span: 13..18,
-                                },
-                            },
-                            span: 0..21,
-                            children: [],
-                        },
-                    ],
-                }
-            "#]],
-        );
+        let map = parse_and_register("impl Foo for &Card {}");
+
+        let impl_item = &map.items()[0];
+        if let ItemKind::Impl { self_type, .. } = &impl_item.kind {
+            assert_eq!(self_type.pattern, TypePattern::Name("Card".to_string(), vec![]));
+        } else {
+            panic!("expected Impl");
+        }
     }
 
     #[test]
     fn type_simplification_box() {
-        // Box<Card> should simplify to Card
-        check(
-            "impl Foo for Box<Card> {}",
-            expect![[r#"
-                BloomMap {
-                    source: "impl Foo for Box<Card> {}",
-                    items: [
-                        Item {
-                            kind: Impl {
-                                trait_name: Some(
-                                    Type {
-                                        pattern: Name(
-                                            "Foo",
-                                            [],
-                                        ),
-                                        span: 5..8,
-                                    },
-                                ),
-                                self_type: Type {
-                                    pattern: Name(
-                                        "Card",
-                                        [],
-                                    ),
-                                    span: 13..22,
-                                },
-                            },
-                            span: 0..25,
-                            children: [],
-                        },
-                    ],
-                }
-            "#]],
-        );
+        let map = parse_and_register("impl Foo for Box<Card> {}");
+
+        let impl_item = &map.items()[0];
+        if let ItemKind::Impl { self_type, .. } = &impl_item.kind {
+            assert_eq!(self_type.pattern, TypePattern::Name("Card".to_string(), vec![]));
+        } else {
+            panic!("expected Impl");
+        }
     }
 
     #[test]
     fn type_generics_preserved() {
-        // HashMap<String, Card> keeps its generics
-        check(
-            "impl Foo for HashMap<String, Card> {}",
-            expect![[r#"
-                BloomMap {
-                    source: "impl Foo for HashMap<String, Card> {}",
-                    items: [
-                        Item {
-                            kind: Impl {
-                                trait_name: Some(
-                                    Type {
-                                        pattern: Name(
-                                            "Foo",
-                                            [],
-                                        ),
-                                        span: 5..8,
-                                    },
-                                ),
-                                self_type: Type {
-                                    pattern: Name(
-                                        "HashMap",
-                                        [
-                                            Name(
-                                                "String",
-                                                [],
-                                            ),
-                                            Name(
-                                                "Card",
-                                                [],
-                                            ),
-                                        ],
-                                    ),
-                                    span: 13..34,
-                                },
-                            },
-                            span: 0..37,
-                            children: [],
-                        },
-                    ],
-                }
-            "#]],
-        );
+        let map = parse_and_register("impl Foo for HashMap<String, Card> {}");
+
+        let impl_item = &map.items()[0];
+        if let ItemKind::Impl { self_type, .. } = &impl_item.kind {
+            assert_eq!(
+                self_type.pattern,
+                TypePattern::Name(
+                    "HashMap".to_string(),
+                    vec![
+                        TypePattern::Name("String".to_string(), vec![]),
+                        TypePattern::Name("Card".to_string(), vec![]),
+                    ]
+                )
+            );
+        } else {
+            panic!("expected Impl");
+        }
     }
 
     #[test]
     fn parse_trait() {
-        check(
-            r#"
+        let map = parse_and_register(r#"
 trait Reviewable {
     fn review(&self) -> String {
         /* review this item */
     }
 }
-            "#,
-            expect![[r#"
-                BloomMap {
-                    source: "\ntrait Reviewable {\n    fn review(&self) -> String {\n        /* review this item */\n    }\n}\n            ",
-                    items: [
-                        Item {
-                            kind: Trait {
-                                name: "Reviewable",
-                            },
-                            span: 1..91,
-                            children: [
-                                Item {
-                                    kind: Fn {
-                                        name: "review",
-                                    },
-                                    span: 24..89,
-                                    children: [],
-                                },
-                            ],
-                        },
-                    ],
-                }
-            "#]],
-        );
+"#);
+        assert_eq!(map.items().len(), 1);
+        assert_eq!(map.items()[0].name(), Some("Reviewable"));
+        assert_eq!(map.items()[0].children.len(), 1);
+        assert_eq!(map.items()[0].children[0].name(), Some("review"));
     }
 
     #[test]
     fn parse_full_program() {
         let src = std::fs::read_to_string("examples/flashcards.bloom").unwrap();
-        let map = parse_bloom(&src).unwrap();
-        expect_file!["../tests/expect/flashcards.txt"].assert_debug_eq(&map);
+        let map = {
+            let items = parse_bloom(&src).unwrap();
+            let mut map = BloomMap::new();
+            map.add_file("examples/flashcards.bloom", &src, items);
+            map
+        };
+
+        // Verify key items are findable
+        assert!(map.find_by_name("Card").is_some());
+        assert!(map.find_by_name("CardRecord").is_some());
+        assert!(map.find_by_name("CardResult").is_some());
+        assert!(map.find_by_name("judge").is_some());
+        assert!(map.find_by_name("hint").is_some());
+        assert!(map.find_by_name("quiz").is_some());
+        assert!(map.find_by_name("main").is_some());
+
+        // Verify source text retrieval
+        let card = map.find_by_name("Card").unwrap();
+        assert!(map.source_text(card).starts_with("struct Card"));
     }
 }

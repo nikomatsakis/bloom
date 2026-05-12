@@ -1,18 +1,16 @@
-mod bloom_map;
-mod interpret;
-mod parse;
-
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+use agent_client_protocol_tokio::AcpAgent;
 use anyhow::Context;
+use bloom::{bloom_map, interpret, parse};
 use determinishtic::Determinishtic;
-use sacp_tokio::AcpAgent;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let mut args = std::env::args().skip(1);
-    let path = args.next()
+    let path = args
+        .next()
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("examples/flashcards.bloom"));
 
@@ -20,8 +18,7 @@ async fn main() -> anyhow::Result<()> {
     let mut entry_name = "main".to_string();
     while let Some(arg) = args.next() {
         if arg == "--entry" {
-            entry_name = args.next()
-                .context("--entry requires a function name")?;
+            entry_name = args.next().context("--entry requires a function name")?;
         }
     }
 
@@ -32,7 +29,8 @@ async fn main() -> anyhow::Result<()> {
     let mut map = bloom_map::BloomMap::new();
     map.add_file(&path.to_string_lossy(), &source, items);
 
-    let entry = map.find_by_name(&entry_name)
+    let entry = map
+        .find_by_name(&entry_name)
         .with_context(|| format!("no function named `{entry_name}`"))?;
     let entry_id = entry.id;
 

@@ -65,7 +65,8 @@ async fn interpret_inner(
     entry_id: ItemId,
     args: HashMap<String, String>,
 ) -> anyhow::Result<String> {
-    let item = map.get(entry_id)
+    let item = map
+        .get(entry_id)
         .ok_or_else(|| anyhow::anyhow!("no item with id {entry_id}"))?;
 
     let source = map.source_text(item);
@@ -86,7 +87,9 @@ async fn interpret_inner(
 
     // Add visible items (everything in the map, with IDs)
     prompt.push_str("## Available items\n\n");
-    prompt.push_str("Use lookup(id) to see full definitions. Use call(id, args) to invoke functions.\n\n");
+    prompt.push_str(
+        "Use lookup(id) to see full definitions. Use call(id, args) to invoke functions.\n\n",
+    );
     for top_item in map.items() {
         if top_item.id == entry_id {
             continue; // skip the function we're executing
@@ -99,7 +102,8 @@ async fn interpret_inner(
     }
 
     // Execute via determinishtic
-    let result: String = d.think()
+    let result: String = d
+        .think()
         .textln(BLOOM_SYSTEM_PROMPT)
         .textln("")
         .text(&prompt)
@@ -107,10 +111,12 @@ async fn interpret_inner(
             "lookup",
             "Look up the source definition of a type, function, or impl block by its ID",
             async |input: LookupInput, _cx| {
-                let id: ItemId = input.id.parse()
-                    .map_err(|e| sacp::Error::new(-1, format!("invalid id '{}': {e}", input.id)))?;
-                let item = map.get(id)
-                    .ok_or_else(|| sacp::Error::new(-1, format!("no item with id '{}'", input.id)))?;
+                let id: ItemId = input.id.parse().map_err(|e| {
+                    agent_client_protocol::Error::new(-1, format!("invalid id '{}': {e}", input.id))
+                })?;
+                let item = map.get(id).ok_or_else(|| {
+                    agent_client_protocol::Error::new(-1, format!("no item with id '{}'", input.id))
+                })?;
                 let source = map.source_text(item);
                 let mut result = format!("[{}] {}", id, source);
                 if !item.children.is_empty() {
@@ -122,19 +128,21 @@ async fn interpret_inner(
                 }
                 Ok(LookupOutput { source: result })
             },
-            sacp::tool_fn_mut!(),
+            agent_client_protocol::tool_fn_mut!(),
         )
         .define_tool(
             "call",
             "Call a Bloom function with the given arguments. Returns the result as a string.",
             async |input: CallInput, _cx| {
-                let id: ItemId = input.id.parse()
-                    .map_err(|e| sacp::Error::new(-1, format!("invalid id '{}': {e}", input.id)))?;
-                let result = interpret(d, map, id, input.args).await
-                    .map_err(|e| sacp::Error::new(-1, format!("call failed: {e}")))?;
+                let id: ItemId = input.id.parse().map_err(|e| {
+                    agent_client_protocol::Error::new(-1, format!("invalid id '{}': {e}", input.id))
+                })?;
+                let result = interpret(d, map, id, input.args).await.map_err(|e| {
+                    agent_client_protocol::Error::new(-1, format!("call failed: {e}"))
+                })?;
                 Ok(CallOutput { result })
             },
-            sacp::tool_fn_mut!(),
+            agent_client_protocol::tool_fn_mut!(),
         )
         .await?;
 
@@ -156,15 +164,19 @@ fn append_item_summary(out: &mut String, item: &RegisteredItem) {
         ItemKind::Trait { name } => {
             out.push_str(&format!("[{}] trait {name}\n", item.id));
         }
-        ItemKind::Impl { trait_name, self_type } => {
-            match trait_name {
-                Some(t) => {
-                    out.push_str(&format!("[{}] impl {} for {}\n", item.id, t.pattern, self_type.pattern));
-                }
-                None => {
-                    out.push_str(&format!("[{}] impl {}\n", item.id, self_type.pattern));
-                }
+        ItemKind::Impl {
+            trait_name,
+            self_type,
+        } => match trait_name {
+            Some(t) => {
+                out.push_str(&format!(
+                    "[{}] impl {} for {}\n",
+                    item.id, t.pattern, self_type.pattern
+                ));
             }
-        }
+            None => {
+                out.push_str(&format!("[{}] impl {}\n", item.id, self_type.pattern));
+            }
+        },
     }
 }

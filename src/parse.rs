@@ -13,7 +13,9 @@ pub fn parse_bloom(source: &str) -> anyhow::Result<Vec<Item>> {
         .set_language(&tree_sitter_rust::LANGUAGE.into())
         .context("failed to set tree-sitter language")?;
 
-    let tree = parser.parse(source, None).context("tree-sitter parse failed")?;
+    let tree = parser
+        .parse(source, None)
+        .context("tree-sitter parse failed")?;
     let root = tree.root_node();
 
     extract_items(root, source)
@@ -243,13 +245,15 @@ mod tests {
 
     #[test]
     fn parse_impl_block() {
-        let map = parse_and_register(r#"
+        let map = parse_and_register(
+            r#"
 impl Card {
     fn judge(&self, response: &str) -> bool {
         /* check if response matches */
     }
 }
-"#);
+"#,
+        );
         assert_eq!(map.items().len(), 1);
         assert_eq!(map.items()[0].children.len(), 1);
         assert_eq!(map.items()[0].children[0].name(), Some("judge"));
@@ -262,18 +266,27 @@ impl Card {
 
     #[test]
     fn parse_trait_impl() {
-        let map = parse_and_register(r#"
+        let map = parse_and_register(
+            r#"
 impl Display for Card {
     fn fmt(&self) -> String {
         /* format the card */
     }
 }
-"#);
+"#,
+        );
         assert_eq!(map.items().len(), 1);
         let impl_item = &map.items()[0];
-        if let ItemKind::Impl { trait_name, self_type } = &impl_item.kind {
+        if let ItemKind::Impl {
+            trait_name,
+            self_type,
+        } = &impl_item.kind
+        {
             assert!(trait_name.is_some());
-            assert_eq!(self_type.pattern, TypePattern::Name("Card".to_string(), vec![]));
+            assert_eq!(
+                self_type.pattern,
+                TypePattern::Name("Card".to_string(), vec![])
+            );
         } else {
             panic!("expected Impl");
         }
@@ -287,7 +300,10 @@ impl Display for Card {
 
         let impl_item = &map.items()[0];
         if let ItemKind::Impl { self_type, .. } = &impl_item.kind {
-            assert_eq!(self_type.pattern, TypePattern::Name("Card".to_string(), vec![]));
+            assert_eq!(
+                self_type.pattern,
+                TypePattern::Name("Card".to_string(), vec![])
+            );
         } else {
             panic!("expected Impl");
         }
@@ -299,7 +315,10 @@ impl Display for Card {
 
         let impl_item = &map.items()[0];
         if let ItemKind::Impl { self_type, .. } = &impl_item.kind {
-            assert_eq!(self_type.pattern, TypePattern::Name("Card".to_string(), vec![]));
+            assert_eq!(
+                self_type.pattern,
+                TypePattern::Name("Card".to_string(), vec![])
+            );
         } else {
             panic!("expected Impl");
         }
@@ -328,13 +347,15 @@ impl Display for Card {
 
     #[test]
     fn parse_trait() {
-        let map = parse_and_register(r#"
+        let map = parse_and_register(
+            r#"
 trait Reviewable {
     fn review(&self) -> String {
         /* review this item */
     }
 }
-"#);
+"#,
+        );
         assert_eq!(map.items().len(), 1);
         assert_eq!(map.items()[0].name(), Some("Reviewable"));
         assert_eq!(map.items()[0].children.len(), 1);

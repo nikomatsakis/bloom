@@ -87,11 +87,22 @@ pub struct Item {
 
 #[derive(Debug)]
 pub enum ItemKind {
-    Struct { name: String },
-    Enum { name: String },
-    Fn { name: String },
-    Trait { name: String },
-    Impl { trait_name: Option<Type>, self_type: Type },
+    Struct {
+        name: String,
+    },
+    Enum {
+        name: String,
+    },
+    Fn {
+        name: String,
+    },
+    Trait {
+        name: String,
+    },
+    Impl {
+        trait_name: Option<Type>,
+        self_type: Type,
+    },
 }
 
 /// A simplified type representation. Carries both a pattern for matching
@@ -174,17 +185,23 @@ impl BloomMap {
             let top_idx = self.items.len();
 
             // Index the top-level item
-            self.index.insert(registered.id, ItemLocation {
-                top_idx,
-                child_idx: None,
-            });
+            self.index.insert(
+                registered.id,
+                ItemLocation {
+                    top_idx,
+                    child_idx: None,
+                },
+            );
 
             // Index children
             for (child_idx, child) in registered.children.iter().enumerate() {
-                self.index.insert(child.id, ItemLocation {
-                    top_idx,
-                    child_idx: Some(child_idx),
-                });
+                self.index.insert(
+                    child.id,
+                    ItemLocation {
+                        top_idx,
+                        child_idx: Some(child_idx),
+                    },
+                );
             }
 
             self.items.push(registered);
@@ -198,7 +215,8 @@ impl BloomMap {
 
     fn register_item(&mut self, item: Item, source_idx: usize) -> RegisteredItem {
         let id = self.next_id();
-        let children = item.children
+        let children = item
+            .children
             .into_iter()
             .map(|child| self.register_item(child, source_idx))
             .collect();

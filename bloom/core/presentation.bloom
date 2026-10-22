@@ -1,0 +1,32 @@
+/// Shared rendering for the mdBook plugin, web server, and live view.
+use inputs::Inputs;
+use operations::Selection;
+
+data Presentation {
+    selection: Selection;
+    visible_metadata: 'which intent, attribution, and other metadata the reader wants shown';
+    evidence: 'evidence correlated with the selected entities and claims';
+}
+
+data RenderedView {
+    content: 'readable Bloom, rendered diagrams, and correlated evidence';
+    links: 'references to declarations, diagram elements, claims, and implementation locations';
+    source_mapping: 'correspondence from displayed content to the input entities and revisions';
+
+    assert HonestEvidence: 'Rendering distinguishes supported, deferred, stale, and missing evidence.'
+}
+
+fn render(inputs: Inputs, presentation: Presentation) -> RenderedView {
+    'Render the selected Bloom content and its correlated evidence with navigable links.'
+    ensures VisibilityOnly: 'Hiding intent or attribution changes the presentation, not the source or its meaning.'
+    ensures HiddenConflictsVisible: 'Conflicts involving hidden information remain discoverable.'
+}
+
+fn export_html(view: RenderedView) -> 'HTML and supporting assets suitable for mdBook embedding' {
+    'Produce a static rendering with usable internal links and embedded diagrams.'
+}
+
+fn live_view(inputs: Inputs, presentation: Presentation) -> 'a view refreshed as relevant inputs or selection change' {
+    'Use render to update the selected view and its correlated evidence.'
+    ensures CurrentEvidence: 'Source edits update evidence status as well as displayed Bloom content.'
+}

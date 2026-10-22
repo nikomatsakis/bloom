@@ -12,16 +12,55 @@ choice, `[ ... ]` an optional part, and `{ ... }` zero or more repetitions.
 Lexical rules for identifiers, whitespace, and string escapes remain to be
 specified.
 
+## Models and file-based modules
+
+A model is the top-level package and naming boundary. Its modules are defined by
+files, not by declarations inside the language. Relative to the model source
+root, `foo.bloom` contains module `foo`, and `foo/bar.bloom` contains its submodule
+`foo.bar`. Each file contains the items belonging to that module. There are no
+named `mod` declarations, inline modules, or declarations required to include
+submodules. An optional `mod<...>(...)` header configures the current file's module.
+
+A dotted cross-reference such as `compiler.foo.bar.Symbol.name` identifies a
+field through its model, module hierarchy, and enclosing declarations. Paths
+inside Bloom currently use `::`; the relationship between the two spellings
+remains to be finalized.
+
+A `bloom.toml` defines the workspace and lists models with their sources, alongside
+Rust crates or Cargo workspaces. Entries can be explicit or populated by scanning
+from `.` for directories containing `bloom-model.toml` or `Cargo.toml`, respectively.
+The TOML schemas, model naming, source-root details, traversal rules, and whether
+a submodule requires a parent module file remain open.
+
+The module header can declare generic and value parameters:
+
+```text
+mod<T>(context: 'context available throughout this module');
+
+fn inspect(value: T) {
+    'Inspect value using context.'
+}
+```
+
+The filename supplies the module name. Value parameters describe context reachable
+from all code in the module; internal calls implicitly provide those values.
+The semicolon and optional header `where` clause below are provisional. How
+external callers supply context, how module instances are identified, and whether
+submodules inherit context remain open. This does not prescribe global storage.
+
 ## Declaration skeleton
 
 ```ebnf
-model       = { item } ;
+module_file = [ module_header ], { item } ;
+module_header = { doc_comment }, "mod", [ generic_parameters ],
+                "(", [ parameters ], ")", [ where_clause ], ";" ;
 item        = { doc_comment }, (declaration | condition | intent) ;
 declaration = [ "ghost" ], declaration_core ;
-declaration_core = module | import | data | structure | enumeration
-                 | function | trait | implementation ;
+declaration_core = import | data | structure | enumeration
+                 | function | trait | implementation | diagram ;
 
-module      = "mod", name, [ generic_parameters ], [ where_clause ], (";" | body) ;
+diagram     = "diagram", name, "mermaid", block_text_literal ;
+
 import      = "use", path, [ "as", name ], ";" ;
 data        = "data", name, [ generic_parameters ], [ where_clause ], data_body ;
 structure   = "struct", name, [ generic_parameters ], [ where_clause ], data_body ;
@@ -49,11 +88,20 @@ parameter_kind     = "type" | intent ;
 generic_arguments  = "<", type, { ",", type }, [ "," ], ">" ;
 bounds             = bound, { "+", bound } ;
 bound              = path ;
-where_clause       = "where", predicate, { ",", predicate }, [ "," ] ;
-predicate          = type, ":", bounds | intent ;
+where_clause       = "where", where_predicate, { ",", where_predicate }, [ "," ] ;
+where_predicate    = type, ":", bounds | intent ;
 
 type        = or_intent<structured_type> ;
-structured_type = [ permission ], path ;
+structured_type = [ permission ], type_atom, [ "..", type_atom ] ;
+type_atom   = or_intent<structured_type_atom> ;
+structured_type_atom = path | list_type | map_type | set_type | tuple_type
+                     | "(", type, ")"
+                     | "(", type, ":", predicate, ")" ;
+list_type   = "[", type, "]" ;
+map_type    = "[", type, "->", type, "]" ;
+set_type    = "{", type, "}" ;
+tuple_type  = "(", ")" | "(", type, ",", [ type, { ",", type }, [ "," ] ], ")" ;
+predicate   = expression ;
 permission  = "given" | "shared" | "mut" | "shared", "mut"
             | "[", path, { ",", path }, "]" ;
 path        = path_segment | path, "::", path_segment ;
@@ -76,9 +124,64 @@ fn lookup(key: 'a symbol identifier') -> shared 'the matching symbol' {
 }
 
 struct Cache {
-    entries: Map<'a stable key', 'a cached result'>;
+    entries: ['a stable key' -> 'a cached result'];
 }
 ```
+
+## Prelude and composite types
+
+The Bloom prelude provides `String`, `Path`, `Uint`, `Int`, and `Real` without
+requiring explicit imports. Their initial conceptual definitions are in
+[prelude.bloom](../bloom/prelude.bloom); representation details remain open.
+
+Use a named type when the relevant data has been defined. Intent is particularly
+useful when that data has not yet been modeled or the author chooses to leave it
+open. Every type position still permits intent.
+
+- `[T]` describes a collection of values of type `T`, without selecting storage.
+- `[K -> V]` describes a map from keys of type `K` to values of type `V`.
+- `{T}` describes a set of values of type `T`.
+- `(A, B)` describes a tuple, with additional elements permitted. `()` is the empty
+  tuple and `(T,)` is a one-element tuple; `(T)` only groups a type. A trailing
+  comma is also allowed for larger tuples.
+- `A .. B` describes a range represented conceptually by a pair of endpoints of
+  types `A` and `B`. `Uint .. Uint`, for example, can describe a line range.
+- `(T : Predicate)` describes values of `T` satisfying a predicate. Predicates use
+  expression syntax, including intent and structure–intent pairs.
+
+```text
+data FileLines {
+    file_path: Path;
+    lines: Uint .. Uint;
+    contents: 'hash of the referenced lines';
+}
+
+data Example {
+    references: [FileLines];
+    by_path: [Path -> [FileLines]];
+    visited: {Path};
+    position: (Path, Uint, Uint);
+    described: (String, 'a value whose type is left open');
+    level: (Uint : 0..4);
+}
+```
+
+Tuple elements, map keys and values, and set elements are all type positions and
+can contain intent or other composite types. These forms describe logical data;
+they do not select a storage representation. The `->` in a map type separates
+key and value types; the give-away expression operator remains `→`.
+
+In a type position, `Uint .. Uint` describes the endpoint pair. In the predicate
+`0..4`, the range constrains the allowed value. The syntax intentionally shares
+the expression vocabulary; endpoint inclusion and the general rule for interpreting
+an expression as a predicate still need to be defined. How a predicate refers to
+the value being constrained is also open.
+
+Predicated types generate verification obligations. Type checking may establish
+some mechanically; the existence of the type annotation does not itself prove
+the predicate. The identities and attachment points for these claims remain to
+be designed. Collection ordering, key and element equality for maps and sets,
+range validation rules, and permission binding in compound types remain open.
 
 ## Intent, strings, and documentation
 
@@ -106,7 +209,9 @@ The parameterized grammar pattern `or_intent<G>` accepts intent, a structured
 form, or a structured form paired with its retained intent:
 
 ```ebnf
-or_intent<G> = intent | G | "(", G, "~", intent, ")" ;
+or_intent<G> = intent | G | "(", G, "~", intent, ")"
+             | "(", or_intent<G>, "~", attribution, ")" ;
+attribution = "@", identifier ;
 ```
 
 Here `G` is a grammar parameter, not a Bloom type parameter. The skeleton applies
@@ -122,7 +227,16 @@ This pair intentionally illustrates a possible conflict: `> 1` requires at least
 two nodes, while “not empty” ordinarily requires at least one. The pairing retains
 both claims for comparison; it does not establish their equivalence. Tools should
 surface a discrepancy for human resolution rather than silently choose a side.
-The `~` syntax alone does not record who proposed or confirmed the structure.
+A provisional attribution form uses the same wrapper:
+
+```text
+assert Nonempty: ((graph.nodes().len() > 0 ~ 'graph is not empty') ~ @alice)
+```
+
+Attribution identifies an actor, human or agent. Distinct agents need distinct
+identities; `@agent` must not erase which agent participated. The meaning of bare
+attribution and syntax for proposal, confirmation, and checking remain open.
+Attribution alone does not establish acceptance or correctness.
 
 ## Pseudocode bodies and logical data
 
@@ -141,7 +255,14 @@ assignment_op  = "=" | "+=" | "-=" | "*=" | "/=" | "%="
 
 structured_expression = path | literal | "(", expression, ")" | block
                | unary_expression | binary_expression | postfix_expression
-               | control_expression | async_expression | jump_expression ;
+               | control_expression | async_expression | jump_expression
+               | tuple_expression | list_expression | map_expression | set_expression ;
+tuple_expression = "(", ")"
+                 | "(", expression, ",", [ arguments ], ")" ;
+list_expression = "[", [ arguments ], "]" ;
+map_expression = "[", map_entry, { ",", map_entry }, [ "," ], "]" ;
+map_entry      = expression, "->", expression ;
+set_expression = "{", [ arguments ], "}" ;
 unary_expression = unary_op, expression ;
 unary_op       = "!" | "-" | "+" | "*" ;
 binary_expression = expression, binary_op, expression ;
@@ -188,6 +309,30 @@ The ordinary unary and binary vocabulary is included, but operator typing,
 precedence, and associativity still need explicit rules. In particular, generic
 arguments versus comparisons, shifts versus closing angle brackets, and postfix
 operators versus condition boundaries require disambiguation.
+
+### Composite expressions
+
+Tuple, list, map, and set expressions mirror their type syntax:
+
+```text
+let position: (Path, Uint, Uint) = (file_path, 12, 3);
+let names: [String] = ["alpha", "beta"];
+let counts: [String -> Uint] = ["alpha" -> 1, "beta" -> 2];
+let visited: {Path} = {first_path, second_path};
+let lines: Uint .. Uint = 12..20;
+let nested = ["selected" -> ['the first selected item', second_item]];
+```
+
+Every element, key, value, and range endpoint is an expression and can therefore
+be intent or a structure–intent pair. Composite expressions can nest. `()` and
+`(value,)` construct empty and one-element tuples; `(value)` groups an expression.
+`[]` constructs an empty list. Comma-separated forms permit a trailing comma.
+The ASCII `->` separates a map key from its value; transfer still uses `→`.
+
+The empty-map spelling remains open. Set syntax overlaps block syntax for empty
+and single-element braces, so the parser needs a disambiguation rule; the draft
+does not yet choose one. Duplicate map keys, set equality, and range endpoint
+semantics also require definition.
 
 ### Access and transfer
 
@@ -257,7 +402,7 @@ Member selection uses `.`, so `foo.'path-to-baz'.baz` is also expressible.
 
 ## Generic declarations
 
-Modules, functions, data, structs, enums, and traits may declare generic parameters after
+Functions, data, structs, enums, and traits may declare generic parameters after
 their name. Implementations may declare them immediately after `impl`.
 Each parameter has an optional kind followed by a name and optional bounds.
 An omitted kind defaults to `type`: `<T>` and `<type T>` declare the same kind
@@ -265,20 +410,11 @@ of parameter. An explicit kind is either the keyword `type` or an intent string,
 such as `'callee'`; `intent` is a grammar production, not a literal kind keyword.
 
 Bounds follow `:` and can be combined with `+`. A `where` clause follows the
-function signature (including its return type), or the header of a module, data, struct,
+function signature (including its return type), or the header of a data, struct,
 enum, trait, or implementation declaration, before its body. Its comma-separated
 predicates can express bounds or natural language intent.
 
 ```text
-mod collections<Key> where Key: 'usable as a lookup key' {
-    struct Entry<Value> {
-        key: Key;
-        value: Value;
-    }
-}
-
-use collections<'a stable identifier'>::Entry<'a cached result'> as CacheEntry;
-
 struct Box<T> {
     value: T;
 }
@@ -298,10 +434,36 @@ fn foo<'callee' T>() {
 }
 ```
 
-The type grammar admits applications such as `Box<T>`. The intent kind in
+Generic modules use the file-level `mod<...>(...)` header, without a module name
+or inline body. The type grammar admits applications such as `Box<T>`. The intent kind in
 `foo<'callee' T>` records a proposed meaning, not a fully defined callee-parameter
 facility. The detailed meaning of bounds, generic defaults, and arguments for
 kinds other than types remain open.
+
+## Named diagrams
+
+Diagrams are named entities referenced by conditions, code, and other views.
+The initial format is Mermaid, including flowcharts and sequence diagrams. The
+body uses the block delimiter but is interpreted as Mermaid source in this
+context, rather than natural language intent.
+
+```ebnf
+block_text_literal = "'''", block_text, "'''" ;
+```
+
+```text
+diagram ValidationFlow mermaid '''
+flowchart LR
+    Parse --> Resolve
+    Resolve --> Check
+'''
+
+assert FollowsFlow: 'validation follows ValidationFlow'
+```
+
+Valid Mermaid syntax does not establish implementation conformance. Links to
+individual nodes, participants, and steps, and their correspondence to other
+entities, still need syntax and semantics.
 
 ## Conditions and contracts
 
@@ -348,12 +510,16 @@ evidence remain to be designed.
 ## Grammar still to define
 
 - Expression precedence, associativity, lexical rules, and statement boundaries.
+- Empty-map syntax, set-versus-block disambiguation, and duplicate map-key semantics.
 - Type rules, access/transfer semantics, lightweight ownership checks, and contract scope.
+- Prelude semantics, collection ordering, range endpoints, and predicate interpretation
+  and generated claim identities.
 - Ghost usage rules and condition name resolution.
 - Disambiguation and wider application of `or_intent<G>`.
+- Model configuration, module discovery, module instantiation, and context propagation.
 - Bound semantics, generic defaults, non-type arguments, richer type expressions,
   receivers, and import groups.
 - Full struct and enum syntax, including tuple forms and separator conventions.
 - Facets, profiles, concept anchors, and cross-references.
-- Attribution and confirmation syntax.
+- Attribution identity and roles, confirmation syntax, and diagram-element links.
 - Lexical details and the general rules for embedding natural language.

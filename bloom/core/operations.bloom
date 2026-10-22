@@ -1,0 +1,54 @@
+/// Shared operations behind checking, navigation, and agent exploration.
+/// The specific signatures are proposed boundaries, not finalized APIs.
+use inputs::Inputs;
+use claims::Declaration;
+use claims::claims;
+use analysis::parse;
+use analysis::validate;
+use analysis::compare_views;
+use evidence::check_evidence;
+
+data Selection {
+    'A whole model, multiple models, named entities, or a source region being inspected.'
+}
+
+data CheckReport {
+    checked: 'the selection, input revisions, and checks actually performed';
+    findings: 'located parse, consistency, and evidence findings';
+    continuation: 'whether the requested checks permit proceeding, with deferred and unproven claims visible';
+
+    assert ScopeVisible: 'Checking a selection does not imply that unselected models or claims were checked.'
+}
+
+/// The whiteboard check branches: parsing, internal consistency, and claims.
+fn check(inputs: Inputs, selection: Selection, requested: 'the check branches to run') -> CheckReport {
+    'Use parse on the Bloom source files needed for the selection.'
+    if 'internal consistency was requested' {
+        'Use validate on selected declarations, resolving references as needed.'
+        'Use compare_views where the selection calls for checking linked models.'
+    }
+    if 'claim evidence checking was requested' {
+        'Use claims to enumerate every claim in the selected scope.'
+        'Use check_evidence to check coverage and applicability against the current inputs.'
+    }
+    'Return the report, including checks that could not complete because of earlier errors.'
+
+    ensures NoImplicitAssessment: 'Checking existing evidence never silently gathers new agent evidence.'
+}
+
+fn search(inputs: Inputs, query: 'names, concepts, or text to find') -> 'matching entities and source references' {
+    'Search the selected models and expose matches that can be resolved or viewed.'
+}
+
+/// Slicing was tentative on the whiteboard; retain that uncertainty here.
+data Slice {
+    selected: 'the declarations or design perspective requested';
+    included_context: 'the context retained to interpret the selection';
+    boundary: 'references and obligations outside the slice';
+}
+
+fn slice(inputs: Inputs, selection: Selection, purpose: 'the question or task motivating the slice') -> Slice {
+    'Select useful model content and context for inspection or possible code generation.'
+    ensures ExplicitBoundary: 'Do not present omitted dependencies or claims as absent from the full model.'
+    'The exact selection rules and whether slices are independently checkable remain open.'
+}

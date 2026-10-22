@@ -1,0 +1,22 @@
+/// Common types available to Bloom models without explicit imports.
+/// This is a draft of the language prelude; loading it is not implemented yet.
+
+data String {
+    'Text, with no particular implementation representation required.'
+}
+
+data Path {
+    'A filesystem path; its resolution context is specified where it is used.'
+}
+
+data Uint {
+    'A nonnegative integer; no fixed machine width is implied.'
+}
+
+data Int {
+    'An integer that may be negative; no fixed machine width is implied.'
+}
+
+data Real {
+    'A real-valued number; representation and precision remain to be specified.'
+}

@@ -33,10 +33,12 @@ design conflict resolution to the human. They distinguish contradictions
 from ambiguities and findings that depend on an interpretation.
 '''
 
-/// A view of a system's design and intent, connected to other views and code.
+/// A top-level package describing design and intent, connected to other models and code.
 data Model {
-    declarations: 'modules, imports, data, structs, enums, functions, traits, impls, and conditions';
+    modules: 'file-based modules containing imports, data, structs, enums, functions, traits, impls, and conditions';
     concepts: 'anchors and names from an inventory of shared concepts';
+
+    assert FileBasedModules: 'Files define module names and nesting; an optional mod header supplies parameters, not a module name.'
 
     assert Correspondence: '''
     Multiple models, implementation fragments, and tests can share a concept
@@ -75,13 +77,17 @@ data Condition {
 
 /// A record of a particular check and the basis for its conclusion.
 data Evidence {
-    subject: 'the condition and version checked';
+    subject: 'the claim identifier and version checked, including built-in subclaims';
     inputs: 'the inputs used, recorded so changes can be detected';
     method: 'how the check was performed and by whom';
     reasoning: 'the justification supporting the conclusion';
     conclusion: 'the finding, including uncertainty or inability to establish the claim';
 
-    assert Freshness: 'CI fails when required evidence is absent or its recorded inputs have changed.'
+    assert Coverage: 'Every claim requires evidence; an explicit citation of a TODO or out-of-scope record can account for deferred work.'
+
+    assert Freshness: 'CI fails when evidence is absent or its recorded inputs have changed, without repeating agent assessments.'
+
+    assert DeferralIsNotProof: 'Evidence may permit progress while explicitly recording that a claim remains unproven.'
 
     assert AssessmentIsNotConfirmation: 'Proposing intent, confirming intent, and checking conformance are distinct facts.'
 }

@@ -1,0 +1,45 @@
+/// User and agent interfaces over the shared operations on the whiteboard.
+/// These interfaces do not require separate implementations of the core analyses.
+use inputs::Inputs;
+use operations::Selection;
+use presentation::Presentation;
+
+/// The language server supplies navigation and analysis to the VS Code plugin.
+fn language_server(inputs: Inputs, request: 'an editor question or changed source input')
+    -> 'highlighting, diagnostics, navigation targets, or metadata display information'
+{
+    'Use shared parsing, resolution, analysis, and correspondence operations.'
+    'Support go-to-definition, cross-links, jumping to Rust, and hiding or showing metadata.'
+    ensures SharedMeaning: 'The editor and check command use the same interpretation of model entities and findings.'
+}
+
+fn vscode_plugin(request: 'an editing or viewing action') -> 'an editor response' {
+    'Use the language server and presentation information to display the requested model content.'
+    'Expose intent, attribution, and other metadata on demand while retaining them in the text.'
+}
+
+/// MCP exposes shared model operations to an agent, rather than duplicating analysis.
+fn mcp_server(inputs: Inputs, request: 'an agent tool request') -> 'a structured tool result' {
+    'Expose resolution, search, claim discovery, evidence inspection, viewing, and provisional slicing.'
+    ensures SourceLinked: 'Results identify the relevant entities, source locations, and scope of the answer.'
+    'How an agent request selects or controls the browser live view remains open.'
+}
+
+fn mdbook_plugin(inputs: Inputs, selection: Selection) -> 'rendered content for a book' {
+    'Use the shared renderer and HTML export for the requested model content and correlated evidence.'
+}
+
+/// bloom serve hosts reading and live navigation, normally with agent conversation.
+fn serve(inputs: Inputs, presentation: Presentation) -> 'a local live browsing session' {
+    'Use the shared rendering and live-view operations for the browser.'
+    'When the necessary agent binaries are available, connect through ACP for questions and teaching.'
+    'Let the agent inspect the model through shared operations exposed by MCP.'
+    ensures GroundedExplanations: 'Explanations cite model entities and distinguish explicit design from inference.'
+    'Binary discovery, fallback behavior, and the exact relationship between MCP and the live view remain open.'
+}
+
+assert FutureFlowDiagrams: '''
+Named diagrams can later describe the check branches, evidence gathering versus
+enforcement, static rendering, and live agent interaction using these operations
+as reference points. Diagram-element linking syntax remains to be designed.
+'''

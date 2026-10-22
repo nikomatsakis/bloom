@@ -1,0 +1,51 @@
+/// Core model: declarations give rise to claims about design and implementation.
+/// Model roots and cross-model configuration are provisional; see the book roadmap.
+
+data Declaration {
+    identity: 'model.path.to.declaration, including fields and named conditions';
+    content: 'the authored structure, intent, attribution, and source locations';
+    concept_links: 'links to corresponding concepts in other models';
+}
+
+/// A property of a declaration, with an identity usable by evidence and tools.
+data Claim {
+    declaration: Declaration;
+    name: 'a subclaim name, possibly structured, such as field.foo.accessible';
+    description: 'the conceptual obligation, expressed structurally or as intent';
+
+    assert Addressable: '''
+    A claim is identified by model.path.to.declaration:subclaim.
+    A named assert, requires, or ensures condition contributes its main claim.
+    Declarations also generate built-in subclaims with names and descriptions.
+    '''
+}
+
+fn claims(declaration: Declaration) -> 'the claims contributed by this declaration' {
+    'Describe the obligations implied by the declaration, including its explicit conditions.'
+
+    ensures RepresentationIndependent: '''
+    A data declaration gives rise to a claim that corresponding data exists in
+    the implementation, and claims that its conceptual fields can be accessed.
+    These may be satisfied through accessors, arena lookups, or distributed
+    storage. Do not require physical fields or a one-to-one implementation type
+    unless the design explicitly constrains that representation.
+    '''
+    ensures CompleteAccounting: 'Every contributed claim requires evidence; none is silently exempted.'
+    ensures TypePredicatesContributeClaims: '''
+    Predicated types contribute verification obligations that values satisfy
+    their predicates. Their claim names and attachment to declarations and
+    expressions remain to be designed; accepting the type syntax is not proof.
+    '''
+}
+
+fn linked_concepts(declaration: Declaration) -> 'corresponding concepts in other models' {
+    'Resolve explicit concept links while preserving the perspective of each model.'
+    ensures NoImpliedAgreement: 'Correspondence identifies concepts to compare; it does not prove agreement.'
+}
+
+fn implementation_links(declaration: Declaration, sources: 'implementation and test sources')
+    -> 'locations explicitly linked to this declaration'
+{
+    'Find markers such as // {bloom}model.path.to.declaration; marker extent remains to be designed.'
+    ensures NoImpliedConformance: 'A source link locates implementation or tests without proving a claim.'
+}

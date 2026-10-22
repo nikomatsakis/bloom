@@ -1,0 +1,63 @@
+/// Core model: evidence gathering and deterministic enforcement are separate operations.
+use claims::Claim;
+
+data Dependency {
+    subject: 'a source entity, file, linked concept, checker definition, or other input';
+    recorded_value: 'the relevant text, contents, or revision used for the assessment';
+
+    assert SufficientInputs: '''
+    Include the inputs actually relied on, not only the checked function text.
+    A snapshot of a function does not cover changes to referenced signatures,
+    linked concepts, or rules that were also used to reach the conclusion.
+    '''
+}
+
+/// The finding and permission to proceed are different pieces of information.
+data Outcome {
+    assessment: 'supported, contradicted, TODO, unimplemented, out of scope, or inconclusive';
+    may_continue: 'a binary signal determined by the explicit acceptance rules';
+    explanation: 'why this assessment permits or blocks further work';
+
+    assert NoFalseProof: 'Permission to continue does not turn a deferred or unresolved claim into a proven claim.'
+}
+
+data Evidence {
+    claim: Claim;
+    inputs: 'the Dependencies used to reach the conclusion';
+    author: 'the human, agent, or deterministic tool that gathered the evidence';
+    method: 'what was done to assess the claim';
+    rationale: 'the justification for the conclusion';
+    outcome: Outcome;
+    deferral: 'an optional explicit citation of a TODO, unimplemented, or out-of-scope source record';
+
+    assert ExplicitDeferral: '''
+    A deferral cites an identifiable record in Bloom or implementation source
+    and explains which claim it covers. Include that record among the inputs.
+    Missing evidence is not an implicit TODO. A deferral can permit progress
+    while remaining visibly distinct from evidence supporting the claim.
+    '''
+}
+
+fn gather(claim: Claim, context: 'available model and implementation inputs') -> Evidence {
+    'Perform the appropriate assessment or gather an explicit source-record citation.'
+    ensures Attributed: 'Record who performed the assessment, its inputs, rationale, and conclusion.'
+    'This operation may involve agent judgment and need not be deterministic.'
+}
+
+fn check_evidence(claims: 'all claims in the selected model scope', current: 'current inputs and evidence')
+    -> 'a report of evidence coverage, stale inputs, assessments, and whether work may proceed'
+{
+    for claim in claims {
+        'Find evidence for this claim, validate its references, and compare recorded inputs to current inputs.'
+        'Report missing or stale evidence as blocking; retain any explicit deferral in the report.'
+    }
+    'Combine coverage, freshness, and accepted outcomes into the continuation signal.'
+
+    ensures AllClaimsCovered: 'Every claim requires evidence, even when that evidence cites an explicit deferral.'
+    ensures Deterministic: 'The same explicit inputs and checking rules yield the same report.'
+    ensures NoReassessment: '''
+    CI and build checks enforce that evidence was gathered and remains applicable.
+    They do not repeat nondeterministic assessments, invoke an agent, or silently
+    refresh stale evidence. Deterministic Bloom validation can run separately.
+    '''
+}

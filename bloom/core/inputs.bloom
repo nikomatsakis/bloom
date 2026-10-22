@@ -1,0 +1,100 @@
+/// The inputs on the whiteboard, independent of how they are loaded or cached.
+/// TOML field names and discovery options are still to be designed.
+
+/// bloom.toml defines the collection of models and implementation sources in a workspace.
+data Workspace {
+    /// The bloom.toml path.
+    configuration: Path;
+    models: [ModelEntry];
+    rust: [RustEntry];
+
+    assert ExplicitMembership: 'Users can explicitly specify Bloom models and Rust crates without relying on discovery.'
+}
+
+data ModelEntry {
+    /// The bloom-model.toml identifying this model.
+    manifest: Path;
+    sources: [Path];
+}
+
+data RustEntry {
+    /// The Cargo.toml identifying this crate or Cargo workspace.
+    manifest: Path;
+    sources: [Path];
+}
+
+data DiscoveredEntries {
+    models: [ModelEntry];
+    rust: [RustEntry];
+}
+
+/// The caller uses . as the default starting directory.
+fn discover(start: Path) -> DiscoveredEntries {
+    'Inspect the starting directory and its subdirectories for model and Cargo manifests.'
+    'A directory containing bloom-model.toml identifies a Bloom model.'
+    'A directory containing Cargo.toml identifies a Rust crate or Cargo workspace.'
+
+    ensures ReadOnly: 'Discovery reports entries without modifying discovered files.'
+    'Traversal exclusions, symlinks, nested workspace boundaries, and Cargo member expansion remain open.'
+}
+
+fn populate_workspace(configuration: 'existing or new bloom.toml contents', discovered: DiscoveredEntries)
+    -> 'workspace configuration populated with model and Rust source entries'
+{
+    'Use discovery results to populate the workspace listing while retaining explicit entries.'
+    ensures NoDuplicateMembership: 'Repeated discovery does not duplicate an existing entry for the same model or crate.'
+    ensures NoSilentReplacement: 'Report conflicting explicit and discovered entries instead of silently replacing them.'
+    'The command or loading behavior that requests population and saves the result remains to be designed.'
+}
+
+data Inputs {
+    workspace: Workspace;
+    models: [ModelInput];
+    evidence_files: [SourceFile];
+    rust_sources: [SourceFile];
+    rust_tests: [SourceFile];
+
+    assert OptionalImplementation: '''
+    Bloom can be inspected before implementation and tests exist. Absence does
+    not silently discharge implementation claims; they still require evidence,
+    which may cite explicit TODO or out-of-scope records.
+    '''
+}
+
+data SourceFile {
+    file_path: Path;
+    contents: String;
+}
+
+data ModelInput {
+    model: ModelEntry;
+    files: [SourceFile];
+}
+
+/// Names an input and the version used, so locations and evidence remain meaningful.
+data SourceReference {
+    /// A line range and the contents observed in that range.
+    data FileLines {
+        file_path: Path;
+        lines: Uint .. Uint;
+        contents: 'hash of the referenced lines';
+    }
+
+    /// A dependency on an entire file.
+    data WholeFile {
+        file_path: Path;
+        contents: 'hash of the file contents';
+    }
+
+    assert ReferenceConventionsOpen: '''
+    Line numbering, endpoint inclusion, path resolution, and hash encoding
+    still need a consistent definition. Further reference categories can be
+    added as we define finer-grained dependencies.
+    '''
+}
+
+fn load(workspace: Workspace, selection: 'the workspace members and related inputs requested') -> Inputs {
+    'Load the selected model sources, evidence, implementation, and tests from the workspace listing.'
+    'Report missing or unreadable configured inputs with their locations.'
+    ensures ReadOnly: 'Loading inputs does not modify their contents.'
+}

@@ -1,0 +1,109 @@
+/// Bloom is a tool for design collaboration between humans and agents.
+/// This model bootstraps Bloom's own design using provisional Bloom syntax.
+/// The existing parser does not yet implement this syntax.
+/// Conditions here are design claims to assess, not claims already verified.
+
+/// Corresponds to "There is no one true view" in md/principles.md.
+assert NoOneTrueView: '''
+Multiple views can describe the same system with different emphases.
+Each view is understandable on its own terms, and shared concept anchors
+let us identify correspondence and check consistency across views.
+'''
+
+/// Corresponds to "As detailed as you want to be (but no more)".
+assert SelectivePrecision: '''
+Authors can express natural language intent at any point in a model.
+A useful, mature model can deliberately leave details unspecified.
+Agents interpolate between explicit design points without requiring the
+author to provide a complete or deterministic specification.
+'''
+
+/// Corresponds to "Natural language intent, deterministic guardrails".
+assert DeterministicGuardrails: '''
+Models containing English intent can also carry mechanically checkable
+constraints. A deterministic check gives the same finding for the same
+explicit inputs. Agent assessments remain distinguishable from such checks.
+'''
+
+/// Corresponds to "Find and surface design conflicts early; let the human resolve them".
+assert SurfaceConflictsEarly: '''
+Checking and elaboration can surface conflicts before models are complete.
+Agents report discovered conflicts and can propose alternatives, but leave
+design conflict resolution to the human. They distinguish contradictions
+from ambiguities and findings that depend on an interpretation.
+'''
+
+/// A view of a system's design and intent, connected to other views and code.
+data Model {
+    declarations: 'modules, imports, data, structs, enums, functions, traits, impls, and conditions';
+    concepts: 'anchors and names from an inventory of shared concepts';
+
+    assert Correspondence: '''
+    Multiple models, implementation fragments, and tests can share a concept
+    anchor. This identifies correspondence, not proof of conformance.
+    Concrete generated code supplies the fully precise realization against
+    which any number of linked design views can be assessed.
+    '''
+}
+
+/// An optionally named claim about design or intent that can be assessed and cross-referenced.
+data Condition {
+    kind: 'assert, requires, or ensures; all are forms of condition';
+    name: 'an optional name by which this condition can be referenced';
+    claim: 'structured declarations, English intent, or a combination';
+    attribution: 'who proposed it, including agents and human collaborators';
+    confirmations: 'who confirmed which version of the claim';
+
+    assert Placement: '''
+    All three forms of condition can appear just about anywhere in a model,
+    including at the top level, within declarations, and within pseudocode.
+    Conditions are not restricted to function contracts.
+    '''
+
+    assert ScopeAndIdentity: '''
+    An assert, requires, or ensures condition can refer to its enclosing context and can be named
+    as the subject of evidence. Name resolution and stable identity across
+    edits remain to be designed.
+    '''
+
+    assert ExpressiveClaims: '''
+    Claims can describe invariants, permitted or forbidden direct and
+    transitive calls, and data access by type, field, or particular value.
+    Call restrictions apply within the conceptual layer that states them.
+    '''
+}
+
+/// A record of a particular check and the basis for its conclusion.
+data Evidence {
+    subject: 'the condition and version checked';
+    inputs: 'the inputs used, recorded so changes can be detected';
+    method: 'how the check was performed and by whom';
+    reasoning: 'the justification supporting the conclusion';
+    conclusion: 'the finding, including uncertainty or inability to establish the claim';
+
+    assert Freshness: 'CI fails when required evidence is absent or its recorded inputs have changed.'
+
+    assert AssessmentIsNotConfirmation: 'Proposing intent, confirming intent, and checking conformance are distinct facts.'
+}
+
+/// Make selected intent more explicit to help establish shared understanding.
+fn elaborate(model: Model) -> 'proposed structured declarations and findings' {
+    'Interpret selected English intent and propose useful elaborations with attribution.'
+
+    assert PreserveIntent: 'Elaboration does not require eliminating English or filling every gap.'
+}
+
+/// Realize a set of design views in concrete code, surfacing incompatibilities.
+fn generate(models: 'views of the same system', profile: 'coding choices and facets')
+    -> 'generated code and findings, including any unresolved design conflicts'
+{
+    'Generate code conformant with the views, using the profile to realize implementation choices.'
+
+    assert BloomInputsUnchanged: 'Code generation never alters Bloom files.'
+
+    assert HumanResolvesDesignConflicts: '''
+    Always report discovered bugs or incompatibilities in the design to the
+    human. Propose revisions separately; do not silently change the design
+    or discard conflicting intent to make generation succeed.
+    '''
+}

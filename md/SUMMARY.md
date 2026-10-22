@@ -1,4 +1,6 @@
 # Summary
 
-- [Design](./design.md)
-- [Brainstorm and notes](./brainstorm.md)
+- [Intro](./intro.md)
+- [Getting started](./getting-started.md)
+- [Design principles](./principles.md)
+- [Grammar](./grammar.md)

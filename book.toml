@@ -1,5 +1,5 @@
 [book]
-title = "Bloom: a language for sketching"
+title = "Bloom"
 authors = ["Niko Matsakis"]
 language = "en"
 src = "md"

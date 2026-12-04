@@ -1,0 +1,32 @@
+/// Bloom design principles, corresponding to md/principles.md.
+/// These conditions state design intent; they are not claims already verified.
+
+/// Corresponds to "There is no one true view" in md/principles.md.
+assert NoOneTrueView: '''
+Multiple views can describe the same system with different emphases.
+Each view is understandable on its own terms, and shared concept anchors
+let us identify correspondence and check consistency across views.
+'''
+
+/// Corresponds to "As detailed as you want to be (but no more)".
+assert SelectivePrecision: '''
+Authors can express natural language intent at any point in a model.
+A useful, mature model can deliberately leave details unspecified.
+Agents interpolate between explicit design points without requiring the
+author to provide a complete or deterministic specification.
+'''
+
+/// Corresponds to "Natural language intent, deterministic guardrails".
+assert DeterministicGuardrails: '''
+Models containing English intent can also carry mechanically checkable
+constraints. A deterministic check gives the same finding for the same
+explicit inputs. Agent assessments remain distinguishable from such checks.
+'''
+
+/// Corresponds to "Find and surface design conflicts early; let the human resolve them".
+assert SurfaceConflictsEarly: '''
+Checking and elaboration can surface conflicts before models are complete.
+Agents report discovered conflicts and can propose alternatives, but leave
+design conflict resolution to the human. They distinguish contradictions
+from ambiguities and findings that depend on an interpretation.
+'''

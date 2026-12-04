@@ -3,6 +3,8 @@
 We are identifying the components and their dependencies before choosing a build
 sequence. The [vision](./vision.md) describes the intended functionality. This
 chapter records the current decomposition and a candidate starting subset.
+The [idea backlog](./backlog.md) retains deferred design ideas separately from
+the components and starting subset described here.
 
 ## Models under design
 
@@ -10,18 +12,20 @@ Two separate Bloom source roots explore the separation between behavioral concep
 and implementation choices:
 
 - `bloom/core/` is the proposed `core` model. Its modules describe inputs, analysis,
-  claims, evidence, shared operations, presentation, and interfaces without
+  shared model data, claims, evidence, shared operations, presentation, and interfaces without
   selecting an incremental engine.
 - `bloom/incremental/` is the proposed `incremental` model. Its `queries` module
   describes demand-driven evaluation using Salsa and correspondence to core operations.
 
-The planned `bloom.toml` workspace lists models and Rust sources, either explicitly
-or populated by discovery from `.`. Discovery recognizes `bloom-model.toml` as a
+The planned `Bloom.toml` workspace lists models and Rust sources, either explicitly
+or populated by discovery from `.`. Discovery recognizes `Model.toml` as a
 model marker and `Cargo.toml` as a Rust crate or Cargo workspace marker. The roots
 above remain draft conventions: we have not yet defined the manifest schemas or
 created those manifests. Cross-model concept links are currently described with intent;
-formal anchor syntax and resolution remain open. The earlier `bloom/bloom.bloom`
-retains the language's foundational design conditions. The premature system-wide
+formal anchor syntax and resolution remain open. The `bloom/principles.bloom`
+module contains the foundational design conditions. Shared model entities live
+in `bloom/core/model.bloom`, evidence data in `bloom/core/evidence.bloom`, and
+high-level elaboration and generation operations in `bloom/bloom.bloom`. The premature system-wide
 pipeline draft has been replaced by these focused models.
 
 The draft `bloom/prelude.bloom` defines common language types. Workspace entries
@@ -36,7 +40,9 @@ The whiteboard provides the component map. Its current source counterparts are:
 | Whiteboard element | Bloom module |
 |---|---|
 | Workspace configuration and discovery; Bloom models, evidence files, Rust sources, and tests | `core/inputs.bloom` |
-| Parser, AST, path resolution, and verification checks | `core/analysis.bloom` |
+| Models, modules, declarations, conditions, concepts, and attribution | `core/model.bloom` |
+| Authored syntax, source correspondence, intent, and recovery | `core/syntax.bloom` |
+| Parsing results, path resolution, and verification checks | `core/analysis.bloom` |
 | Claim extraction and links to implementation | `core/claims.bloom` |
 | Evidence inputs, conclusions, rationale, and CI enforcement | `core/evidence.bloom` |
 | Check branches, search, and tentative slicing | `core/operations.bloom` |
@@ -53,7 +59,7 @@ these operations; this draft does not yet fix those flow diagrams.
 
 | Component | Responsibility and dependencies |
 |---|---|
-| Workspace and source tracking | Read or populate bloom.toml, honor explicit model and Rust entries, discover manifests, and expose selected input identities and revisions. |
+| Workspace and source tracking | Read or populate Bloom.toml, honor explicit model and Rust entries, discover manifests, and expose selected input identities and revisions. |
 | Parser and syntax representation | Preserve structure, intent, attribution, diagrams, and source locations; tolerate incomplete input. |
 | Resolution and concept correspondence | Resolve paths, imports, module context, generic parameters, and cross-model links using syntax and model identities. |
 | Deterministic analysis | Check structure, expression types, and lightweight borrowing; compare mechanically meaningful linked design points. Uses resolution. |

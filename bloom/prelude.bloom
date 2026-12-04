@@ -1,6 +1,18 @@
 /// Common types available to Bloom models without explicit imports.
 /// This is a draft of the language prelude; loading it is not implemented yet.
 
+/// A value when present, or explicit absence; distinct from an empty collection.
+data Option<T> {
+    data Some { value: T; }
+    data None { }
+}
+
+/// The success value or error produced by an operation.
+data Result<T, E> {
+    data Ok { value: T; }
+    data Err { error: E; }
+}
+
 data String {
     'Text, with no particular implementation representation required.'
 }
@@ -19,4 +31,73 @@ data Int {
 
 data Real {
     'A real-valued number; representation and precision remain to be specified.'
+}
+
+/// Rust scalar names allow a model to specify concrete numeric ranges and precision.
+/// Conversion and overflow rules in Bloom remain to be designed.
+
+data u8 {
+    'An unsigned 8-bit integer, from 0 through 2^8 - 1.'
+}
+
+data u16 {
+    'An unsigned 16-bit integer, from 0 through 2^16 - 1.'
+}
+
+data u32 {
+    'An unsigned 32-bit integer, from 0 through 2^32 - 1.'
+}
+
+data u64 {
+    'An unsigned 64-bit integer, from 0 through 2^64 - 1.'
+}
+
+data u128 {
+    'An unsigned 128-bit integer, from 0 through 2^128 - 1.'
+}
+
+data i8 {
+    'A signed 8-bit integer, from -2^7 through 2^7 - 1.'
+}
+
+data i16 {
+    'A signed 16-bit integer, from -2^15 through 2^15 - 1.'
+}
+
+data i32 {
+    'A signed 32-bit integer, from -2^31 through 2^31 - 1.'
+}
+
+data i64 {
+    'A signed 64-bit integer, from -2^63 through 2^63 - 1.'
+}
+
+data i128 {
+    'A signed 128-bit integer, from -2^127 through 2^127 - 1.'
+}
+
+data usize {
+    'An unsigned integer with the pointer width of the implementation target.'
+}
+
+data isize {
+    'A signed integer with the pointer width of the implementation target.'
+}
+
+data f32 {
+    'An IEEE 754 binary32 floating-point value, including infinities and NaNs.'
+}
+
+data f64 {
+    'An IEEE 754 binary64 floating-point value, including infinities and NaNs.'
+}
+
+data bool {
+    'A boolean value: true or false.'
+}
+
+/// char is available as a type; single quotes still introduce intent.
+/// Character value construction is not yet specified.
+data char {
+    'A single Unicode scalar value.'
 }

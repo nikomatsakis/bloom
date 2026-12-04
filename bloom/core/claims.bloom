@@ -1,17 +1,16 @@
 /// Core model: declarations give rise to claims about design and implementation.
 /// Model roots and cross-model configuration are provisional; see the book roadmap.
 
-data Declaration {
-    identity: 'model.path.to.declaration, including fields and named conditions';
-    content: 'the authored structure, intent, attribution, and source locations';
-    concept_links: 'links to corresponding concepts in other models';
-}
+use model::Declaration;
+use model::Concept;
 
 /// A property of a declaration, with an identity usable by evidence and tools.
 data Claim {
     declaration: Declaration;
-    name: 'a subclaim name, possibly structured, such as field.foo.accessible';
-    description: 'the conceptual obligation, expressed structurally or as intent';
+    /// A subclaim name, possibly structured, such as field.foo.accessible.
+    name: String;
+    /// The conceptual obligation, expressed structurally or as intent.
+    description: 'an expression tree containing structured expressions, intent, or both';
 
     assert Addressable: '''
     A claim is identified by model.path.to.declaration:subclaim.
@@ -20,7 +19,7 @@ data Claim {
     '''
 }
 
-fn claims(declaration: Declaration) -> 'the claims contributed by this declaration' {
+fn claims(declaration: Declaration) -> [Claim] {
     'Describe the obligations implied by the declaration, including its explicit conditions.'
 
     ensures RepresentationIndependent: '''
@@ -38,7 +37,7 @@ fn claims(declaration: Declaration) -> 'the claims contributed by this declarati
     '''
 }
 
-fn linked_concepts(declaration: Declaration) -> 'corresponding concepts in other models' {
+fn linked_concepts(declaration: Declaration) -> [Concept] {
     'Resolve explicit concept links while preserving the perspective of each model.'
     ensures NoImpliedAgreement: 'Correspondence identifies concepts to compare; it does not prove agreement.'
 }

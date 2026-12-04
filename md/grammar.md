@@ -5,16 +5,77 @@ below is a provisional starting point for the declarations used in the
 [Bloom model of Bloom](../bloom/bloom.bloom), not a complete language specification
 or a description of what the current parser accepts.
 
+The corresponding [syntax data model](../bloom/core/syntax.bloom) describes the
+authored tree in Bloom. It covers module headers, declarations, members,
+conditions, types, expressions, patterns, and intent/attribution wrappers. Nodes
+retain documentation and source correspondence; recovery can preserve incomplete
+or ambiguous input. Resolved model entities refer to this syntax rather than an
+unspecified syntax-tree field. Neither these definitions nor the grammar settle
+the parsing and semantic questions listed at the end of this chapter.
+
 ## Notation
 
-The productions use EBNF: quoted text denotes literal syntax, `|` denotes a
-choice, `[ ... ]` an optional part, and `{ ... }` zero or more repetitions.
-Lexical rules for identifiers, whitespace, and string escapes remain to be
-specified.
+The productions use EBNF: quoted text denotes literal syntax, juxtaposition
+denotes a sequence, `|` denotes a choice, `[ ... ]` an optional part, and
+`{ ... }` zero or more repetitions. A quoted `","` is a literal comma in Bloom;
+sequences do not need commas between their elements. The semicolons ending
+productions below belong to the grammar notation, not to the syntax they describe.
+Lexical rules for identifiers and string escapes remain to be specified.
+
+## Newlines and expression boundaries
+
+A newline terminates a complete expression. An expression continues onto the
+next line only when it is incomplete at that newline. This is a syntactic rule:
+neither indentation, name resolution, nor tokens on the next line can change
+whether the preceding expression ended.
+
+```text
+foo
+(bar)
+```
+
+These are two expressions, not a call. A call's opening `(` must occur before
+the newline after its callee. The same rule applies to indexing, member access,
+and other postfix operations: the next line cannot extend an already complete
+expression.
+
+```text
+let total = first +
+    second
+
+let result = foo(
+    bar
+)
+
+let field = value.
+    member
+```
+
+Each of these continues because a required operand, closing delimiter, or member
+is still missing. Open grouping, argument, and collection delimiters keep the
+enclosing expression incomplete; line breaks inside them are whitespace and do
+not replace required commas. A block body instead contains its own statements,
+whose expressions follow the newline rule even while the block's `}` is pending.
+Newlines within string or intent literals are part of the literal.
+
+Optional syntax does not make an otherwise complete expression incomplete.
+For example, `return` followed by a newline is a return without a value; a value
+on the next line is a separate expression. An optional `else` must begin on the
+same line as the preceding branch's closing `}`.
+
+An explicit `;` can separate statements on the same line. A complete statement
+can also end immediately before its enclosing `}` or the end of the file.
+A semicolon does not repair an incomplete expression. These boundaries apply
+to condition expressions and the right-hand sides of bindings and assignments
+as well as standalone expression statements. The examples later in this chapter
+may still use explicit semicolons.
 
 ## Models and file-based modules
 
-A model is the top-level package and naming boundary. Its modules are defined by
+A model is one top-level view of a system and a package and naming boundary,
+loosely corresponding to a Rust crate. It resides in a directory containing
+`Model.toml` with model metadata, alongside its `.bloom` files. The metadata
+schema remains to be designed. Its modules are defined by
 files, not by declarations inside the language. Relative to the model source
 root, `foo.bloom` contains module `foo`, and `foo/bar.bloom` contains its submodule
 `foo.bar`. Each file contains the items belonging to that module. There are no
@@ -26,9 +87,9 @@ field through its model, module hierarchy, and enclosing declarations. Paths
 inside Bloom currently use `::`; the relationship between the two spellings
 remains to be finalized.
 
-A `bloom.toml` defines the workspace and lists models with their sources, alongside
+A `Bloom.toml` defines the workspace and lists models with their sources, alongside
 Rust crates or Cargo workspaces. Entries can be explicit or populated by scanning
-from `.` for directories containing `bloom-model.toml` or `Cargo.toml`, respectively.
+from `.` for directories containing `Model.toml` or `Cargo.toml`, respectively.
 The TOML schemas, model naming, source-root details, traversal rules, and whether
 a submodule requires a parent module file remain open.
 
@@ -51,61 +112,61 @@ submodules inherit context remain open. This does not prescribe global storage.
 ## Declaration skeleton
 
 ```ebnf
-module_file = [ module_header ], { item } ;
-module_header = { doc_comment }, "mod", [ generic_parameters ],
-                "(", [ parameters ], ")", [ where_clause ], ";" ;
-item        = { doc_comment }, (declaration | condition | intent) ;
-declaration = [ "ghost" ], declaration_core ;
+module_file = [ module_header ] { item } ;
+module_header = { doc_comment } "mod" [ generic_parameters ]
+                "(" [ parameters ] ")" [ where_clause ] ";" ;
+item        = { doc_comment } (declaration | condition | intent) ;
+declaration = [ "ghost" ] declaration_core ;
 declaration_core = import | data | structure | enumeration
                  | function | trait | implementation | diagram ;
 
-diagram     = "diagram", name, "mermaid", block_text_literal ;
+diagram     = "diagram" name "mermaid" block_text_literal ;
 
-import      = "use", path, [ "as", name ], ";" ;
-data        = "data", name, [ generic_parameters ], [ where_clause ], data_body ;
-structure   = "struct", name, [ generic_parameters ], [ where_clause ], data_body ;
-enumeration = "enum", name, [ generic_parameters ], [ where_clause ], enum_body ;
-trait       = "trait", name, [ generic_parameters ], [ where_clause ], body ;
-implementation = "impl", [ generic_parameters ], type, [ "for", type ], [ where_clause ], body ;
-condition   = ("assert" | "requires" | "ensures"), [ name, ":" ], expression, [ ";" ] ;
+import      = "use" path [ "as" name ] ";" ;
+data        = "data" name [ generic_parameters ] [ where_clause ] data_body ;
+structure   = "struct" name [ generic_parameters ] [ where_clause ] data_body ;
+enumeration = "enum" name [ generic_parameters ] [ where_clause ] enum_body ;
+trait       = "trait" name [ generic_parameters ] [ where_clause ] body ;
+implementation = "impl" [ generic_parameters ] type [ "for" type ] [ where_clause ] body ;
+condition   = ("assert" | "requires" | "ensures") [ name ":" ] expression [ ";" ] ;
 
-function    = [ "async" ], "fn", name, [ generic_parameters ], "(", [ parameters ], ")",
-              [ "->", type ], [ where_clause ], (function_body | ";") ;
-parameters  = parameter, { ",", parameter }, [ "," ] ;
-parameter   = name, ":", type | intent ;
+function    = [ "async" ] "fn" name [ generic_parameters ] "(" [ parameters ] ")"
+              [ "->" type ] [ where_clause ] (function_body | ";") ;
+parameters  = parameter { "," parameter } [ "," ] ;
+parameter   = name ":" type | intent ;
 
-body        = "{", { item }, "}" ;
+body        = "{" { item } "}" ;
 function_body = block ;
 expression  = or_intent<structured_expression> ;
-data_body   = "{", { { doc_comment }, (field | declaration | condition | intent) }, "}" ;
-field       = [ "ghost" ], name, ":", type, ";" ;
-enum_body   = "{", { { doc_comment }, (variant | condition | intent) }, "}" ;
-variant     = name, [ data_body ], "," ;
+data_body   = "{" { { doc_comment } (field | declaration | condition | intent) } "}" ;
+field       = [ "ghost" ] name ":" type ";" ;
+enum_body   = "{" { { doc_comment } (variant | condition | intent) } "}" ;
+variant     = name [ data_body ] "," ;
 
-generic_parameters = "<", generic_parameter, { ",", generic_parameter }, [ "," ], ">" ;
-generic_parameter  = [ parameter_kind ], name, [ ":", bounds ] ;
+generic_parameters = "<" generic_parameter { "," generic_parameter } [ "," ] ">" ;
+generic_parameter  = [ parameter_kind ] name [ ":" bounds ] ;
 parameter_kind     = "type" | intent ;
-generic_arguments  = "<", type, { ",", type }, [ "," ], ">" ;
-bounds             = bound, { "+", bound } ;
+generic_arguments  = "<" type { "," type } [ "," ] ">" ;
+bounds             = bound { "+" bound } ;
 bound              = path ;
-where_clause       = "where", where_predicate, { ",", where_predicate }, [ "," ] ;
-where_predicate    = type, ":", bounds | intent ;
+where_clause       = "where" where_predicate { "," where_predicate } [ "," ] ;
+where_predicate    = type ":" bounds | intent ;
 
 type        = or_intent<structured_type> ;
-structured_type = [ permission ], type_atom, [ "..", type_atom ] ;
+structured_type = [ permission ] type_atom [ ".." type_atom ] ;
 type_atom   = or_intent<structured_type_atom> ;
 structured_type_atom = path | list_type | map_type | set_type | tuple_type
-                     | "(", type, ")"
-                     | "(", type, ":", predicate, ")" ;
-list_type   = "[", type, "]" ;
-map_type    = "[", type, "->", type, "]" ;
-set_type    = "{", type, "}" ;
-tuple_type  = "(", ")" | "(", type, ",", [ type, { ",", type }, [ "," ] ], ")" ;
+                     | "(" type ")"
+                     | "(" type ":" predicate ")" ;
+list_type   = "[" type "]" ;
+map_type    = "[" type "->" type "]" ;
+set_type    = "{" type "}" ;
+tuple_type  = "(" ")" | "(" type "," [ type { "," type } [ "," ] ] ")" ;
 predicate   = expression ;
-permission  = "given" | "shared" | "mut" | "shared", "mut"
-            | "[", path, { ",", path }, "]" ;
-path        = path_segment | path, "::", path_segment ;
-path_segment = name, [ generic_arguments ] ;
+permission  = "given" | "shared" | "mut" | "shared" "mut"
+            | "[" path { "," path } "]" ;
+path        = path_segment | path "::" path_segment ;
+path_segment = name [ generic_arguments ] ;
 name        = or_intent<identifier> ;
 ```
 
@@ -130,9 +191,29 @@ struct Cache {
 
 ## Prelude and composite types
 
+The prelude provides `Option<T>` with `Some` and `None`, and `Result<T, E>` with
+`Ok` and `Err`. `Some` carries a `value: T`; `Ok` carries a `value: T` and `Err`
+carries an `error: E`. These are conceptual data shapes without a prescribed
+storage layout. Constructor syntax, unqualified variant names, methods, and
+error-propagation syntax remain to be designed.
+
 The Bloom prelude provides `String`, `Path`, `Uint`, `Int`, and `Real` without
-requiring explicit imports. Their initial conceptual definitions are in
-[prelude.bloom](../bloom/prelude.bloom); representation details remain open.
+requiring explicit imports. It also provides the Rust scalar names:
+
+- `u8`, `u16`, `u32`, `u64`, `u128`, and `usize`.
+- `i8`, `i16`, `i32`, `i64`, `i128`, and `isize`.
+- `f32`, `f64`, `bool`, and `char`.
+
+Their initial definitions are in [prelude.bloom](../bloom/prelude.bloom).
+The abstract `Uint`, `Int`, and `Real` leave machine width or precision open;
+the Rust numeric names express the corresponding ranges or floating-point formats.
+See the Rust Reference for [numeric types](https://doc.rust-lang.org/reference/types/numeric.html),
+[booleans](https://doc.rust-lang.org/reference/types/boolean.html), and
+[characters](https://doc.rust-lang.org/reference/types/char.html).
+Bloom conversion, overflow, and numeric inference rules remain to be designed.
+
+Including `char` as a type does not introduce character-literal syntax: single
+quotes still denote intent. Character value construction remains open.
 
 Use a named type when the relevant data has been defined. Intent is particularly
 useful when that data has not yet been modeled or the author chooses to leave it
@@ -190,8 +271,8 @@ expresses block intent. Double-quoted text is reserved for literal string values
 in the modeled program. Bloom has no separate character-literal form.
 
 ```ebnf
-intent         = "'", quoted_text, "'"
-               | "'''", block_text, "'''" ;
+intent         = "'" quoted_text "'"
+               | "'''" block_text "'''" ;
 quoted_text    = ? text up to the matching unescaped single quote ? ;
 block_text     = ? text up to the matching unescaped triple single quote ? ;
 ```
@@ -209,9 +290,9 @@ The parameterized grammar pattern `or_intent<G>` accepts intent, a structured
 form, or a structured form paired with its retained intent:
 
 ```ebnf
-or_intent<G> = intent | G | "(", G, "~", intent, ")"
-             | "(", or_intent<G>, "~", attribution, ")" ;
-attribution = "@", identifier ;
+or_intent<G> = intent | G | "(" G "~" intent ")"
+             | "(" or_intent<G> "~" attribution ")" ;
+attribution = "@" identifier ;
 ```
 
 Here `G` is a grammar parameter, not a Bloom type parameter. The skeleton applies
@@ -245,53 +326,55 @@ The following productions cover the initial expression and statement vocabulary.
 They describe syntax categories rather than a precedence-resolved parser grammar.
 
 ```ebnf
-block          = "{", { statement }, [ expression ], "}" ;
-statement      = { doc_comment }, (declaration | condition | let_statement
-               | assignment | expression, ";" | control_expression | intent) ;
-let_statement  = [ "ghost" ], "let", pattern, [ ":", type ], "=", expression, ";" ;
-assignment     = expression, assignment_op, expression, ";" ;
+block          = "{" { statement } [ expression ] "}" ;
+statement      = { doc_comment } (declaration | condition | let_statement
+               | assignment | expression statement_end | control_expression | intent) ;
+let_statement  = [ "ghost" ] "let" pattern [ ":" type ] "=" expression statement_end ;
+assignment     = expression assignment_op expression statement_end ;
+statement_end  = ";" | line_end | ? immediately before the enclosing "}" or end of file ? ;
+line_end       = ? a newline terminating a complete expression under the rules above ? ;
 assignment_op  = "=" | "+=" | "-=" | "*=" | "/=" | "%="
                | "&=" | "|=" | "^=" | "<<=" | ">>=" ;
 
-structured_expression = path | literal | "(", expression, ")" | block
+structured_expression = path | literal | "(" expression ")" | block
                | unary_expression | binary_expression | postfix_expression
                | control_expression | async_expression | jump_expression
                | tuple_expression | list_expression | map_expression | set_expression ;
-tuple_expression = "(", ")"
-                 | "(", expression, ",", [ arguments ], ")" ;
-list_expression = "[", [ arguments ], "]" ;
-map_expression = "[", map_entry, { ",", map_entry }, [ "," ], "]" ;
-map_entry      = expression, "->", expression ;
-set_expression = "{", [ arguments ], "}" ;
-unary_expression = unary_op, expression ;
+tuple_expression = "(" ")"
+                 | "(" expression "," [ arguments ] ")" ;
+list_expression = "[" [ arguments ] "]" ;
+map_expression = "[" map_entry { "," map_entry } [ "," ] "]" ;
+map_entry      = expression "->" expression ;
+set_expression = "{" [ arguments ] "}" ;
+unary_expression = unary_op expression ;
 unary_op       = "!" | "-" | "+" | "*" ;
-binary_expression = expression, binary_op, expression ;
+binary_expression = expression binary_op expression ;
 binary_op      = "+" | "-" | "*" | "/" | "%" | "==" | "!="
                | "<" | "<=" | ">" | ">=" | "&&" | "||"
                | "&" | "|" | "^" | "<<" | ">>" | ".." | "..=" ;
-postfix_expression = expression, "(", [ arguments ], ")"
-               | expression, ".", path_segment
-               | expression, "[", expression, "]"
-               | expression, ".", "await"
-               | expression, "!"
-               | expression, "→", path_segment ;
-arguments      = expression, { ",", expression }, [ "," ] ;
+postfix_expression = expression "(" [ arguments ] ")"
+               | expression "." path_segment
+               | expression "[" expression "]"
+               | expression "." "await"
+               | expression "!"
+               | expression "→" path_segment ;
+arguments      = expression { "," expression } [ "," ] ;
 
 control_expression = if_expression | match_expression | for_expression
                    | while_expression | loop_expression ;
-if_expression  = "if", expression, block, [ "else", (block | if_expression) ] ;
-match_expression = "match", expression, "{", { match_arm }, "}" ;
-match_arm      = pattern, [ "if", expression ], "=>", expression, "," ;
-for_expression = "for", pattern, "in", expression, block ;
-while_expression = "while", expression, block ;
-loop_expression = "loop", block ;
-async_expression = "async", block ;
-jump_expression = "return", [ expression ] | "break", [ expression ] | "continue" ;
+if_expression  = "if" expression block [ "else" (block | if_expression) ] ;
+match_expression = "match" expression "{" { match_arm } "}" ;
+match_arm      = pattern [ "if" expression ] "=>" expression "," ;
+for_expression = "for" pattern "in" expression block ;
+while_expression = "while" expression block ;
+loop_expression = "loop" block ;
+async_expression = "async" block ;
+jump_expression = "return" [ expression ] | "break" [ expression ] | "continue" ;
 
 pattern        = or_intent<structured_pattern> ;
 structured_pattern = "_" | path | literal
-                   | "(", pattern, { ",", pattern }, [ "," ], ")"
-                   | path, "(", pattern, { ",", pattern }, [ "," ], ")" ;
+                   | "(" pattern { "," pattern } [ "," ] ")"
+                   | path "(" pattern { "," pattern } [ "," ] ")" ;
 literal        = number | string_literal | "true" | "false" ;
 number         = ? numeric literal; lexical details to be defined ? ;
 string_literal = ? double-quoted literal string; escapes to be defined ? ;
@@ -301,8 +384,10 @@ Calls and member selection compose: `f(x)` is a function call and
 `x.method(y)` is a method call. Member names and arguments may contain intent.
 Functions can be declared `async fn`; `async { ... }` constructs an async block,
 and `task.await` awaits a result. Async type and execution rules remain open.
-A final expression can supply a block result. Control-flow expressions can stand
-alone without a semicolon. Patterns are an initial subset, extensible with intent.
+The optional final expression sketches a possible block result; the rule for
+selecting a block's result remains open now that expression statements can end
+at newlines. Control-flow expressions can stand alone without a semicolon.
+Patterns are an initial subset, extensible with intent.
 
 Prefix `!x` is logical negation; postfix `x!` requests a mutable reference.
 The ordinary unary and binary vocabulary is included, but operator typing,
@@ -448,7 +533,7 @@ body uses the block delimiter but is interpreted as Mermaid source in this
 context, rather than natural language intent.
 
 ```ebnf
-block_text_literal = "'''", block_text, "'''" ;
+block_text_literal = "'''" block_text "'''" ;
 ```
 
 ```text
@@ -470,9 +555,9 @@ entities, still need syntax and semantics.
 `assert` states a claim at a point or scope, `requires` states a precondition,
 and `ensures` states a postcondition. Each accepts an expression, intent, or a
 structure–intent pair through `or_intent<structured_expression>`. The draft allows
-these conditions at the top level and within declarations. Precise scope rules,
-pre-state and result references, and statement boundaries remain to be defined;
-semicolons are optional in this sketch.
+these conditions at the top level and within declarations. Their expressions
+follow the newline rules above, and semicolons are optional. Precise scope rules
+and pre-state and result references remain to be defined.
 
 A condition is the common concept behind `assert`, `requires`, and `ensures`.
 An assertion is simply an `assert` condition, not a distinct declaration or
@@ -509,7 +594,13 @@ evidence remain to be designed.
 
 ## Grammar still to define
 
-- Expression precedence, associativity, lexical rules, and statement boundaries.
+User-defined declaration kinds, including an EBNF representation linked to data
+declarations, are deferred in the [idea backlog](./backlog.md#extensible-declaration-kinds).
+EBNF support is intended to be an extension, not a core Bloom declaration.
+The EBNF used to write this chapter does not introduce an `ebnf` language keyword.
+
+- Expression precedence, associativity, remaining lexical rules, and block-result
+  selection. Newline continuation follows the completeness rule above.
 - Empty-map syntax, set-versus-block disambiguation, and duplicate map-key semantics.
 - Type rules, access/transfer semantics, lightweight ownership checks, and contract scope.
 - Prelude semantics, collection ordering, range endpoints, and predicate interpretation

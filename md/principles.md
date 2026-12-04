@@ -30,5 +30,7 @@ Our core design tenets:
   agent explains it and can propose alternatives, but must not silently change
   the design. Code generation never alters Bloom files.
 
-The initial [Bloom model of Bloom](../bloom/bloom.bloom) expresses these tenets
-as named conditions alongside the concepts and operations they constrain.
+The [Bloom principles module](../bloom/principles.bloom) expresses these tenets
+as named conditions. The [core model](../bloom/core/model.bloom) describes the
+entities they concern, and [Bloom operations](../bloom/bloom.bloom) describe
+elaboration and generation.

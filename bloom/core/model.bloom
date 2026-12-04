@@ -1,0 +1,108 @@
+/// Model entities shared by analysis, claim extraction, and presentation.
+use syntax::ModuleSyntax;
+use syntax::EntitySyntax;
+use syntax::Node;
+use syntax::Expression;
+use syntax::Name;
+use syntax::ConditionKind;
+
+/// A shared concept that different model declarations, code, and tests can refer to.
+data Concept {
+    /// The common anchor identifying the concept across its views.
+    anchor: String;
+    /// Names used to refer to the concept.
+    names: [String];
+}
+
+/// A qualified reference to a declaration in a model.
+data DeclarationPath {
+    'A path composed of a model name followed by module and declaration names.'
+}
+
+data Declaration {
+    /// The qualified model.path.to.declaration, including fields and named conditions.
+    identity: DeclarationPath;
+    /// The authored structure, intent, attribution, and source locations.
+    content: EntitySyntax;
+    /// Links to corresponding concepts in other models.
+    concept_links: [Concept];
+}
+
+/// One top-level view of a system, loosely corresponding to a Rust crate.
+data Model {
+    /// The Model.toml metadata file in the directory containing this model.
+    manifest: Path;
+    /// File-based modules containing imports, data, structs, enums, functions, traits, impls, and conditions.
+    modules: [Module];
+    /// Anchors and names from an inventory of shared concepts.
+    concepts: [Concept];
+
+    assert FileBasedModules: 'Files define module names and nesting; an optional mod header supplies parameters, not a module name.'
+
+    assert Correspondence: '''
+    Multiple models, implementation fragments, and tests can share a concept
+    anchor. This identifies correspondence, not proof of conformance.
+    Concrete generated code supplies the fully precise realization against
+    which any number of linked design views can be assessed.
+    '''
+}
+
+/// A file-based module and the declarations it contains.
+data Module {
+    /// The file, optional context header, and authored items, including source locations.
+    syntax: ModuleSyntax;
+    /// Entities established by resolving the authored syntax.
+    declarations: [Declaration];
+}
+
+/// An optionally named claim about design or intent that can be assessed and cross-referenced.
+data Condition {
+    /// Whether this condition is an assertion, precondition, or postcondition.
+    kind: ConditionKind;
+    /// An optional name by which this condition can be referenced.
+    name: Option<Node<Name>>;
+    /// The claim expressed by this condition.
+    claim: Node<Expression>;
+    /// Who proposed it, including agents and human collaborators.
+    attribution: [Actor];
+    /// Who confirmed which version of the claim.
+    confirmations: [Confirmation];
+
+    assert Placement: '''
+    All three forms of condition can appear just about anywhere in a model,
+    including at the top level, within declarations, and within pseudocode.
+    Conditions are not restricted to function contracts.
+    '''
+
+    assert ScopeAndIdentity: '''
+    An assert, requires, or ensures condition can refer to its enclosing context and can be named
+    as the subject of evidence. Name resolution and stable identity across
+    edits remain to be designed.
+    '''
+
+    assert ExpressiveClaims: '''
+    Claims can describe invariants, permitted or forbidden direct and
+    transitive calls, and data access by type, field, or particular value.
+    Call restrictions apply within the conceptual layer that states them.
+    '''
+}
+
+/// An identifiable participant in authoring or checking the model.
+data Actor {
+    /// Distinguishes individual humans, agents, and deterministic tools.
+    identity: String;
+    kind: ActorKind;
+}
+
+enum ActorKind {
+    Human,
+    Agent,
+    Tool,
+}
+
+/// Acceptance of a particular revision of a condition as intended behavior.
+data Confirmation {
+    actor: Actor;
+    /// Identifies the claim contents that were confirmed.
+    revision: 'a content hash';
+}

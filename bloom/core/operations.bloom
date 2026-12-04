@@ -1,7 +1,7 @@
 /// Shared operations behind checking, navigation, and agent exploration.
 /// The specific signatures are proposed boundaries, not finalized APIs.
 use inputs::Inputs;
-use claims::Declaration;
+use model::Declaration;
 use claims::claims;
 use analysis::parse;
 use analysis::validate;

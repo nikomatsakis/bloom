@@ -1,0 +1,557 @@
+/// Authored syntax corresponding to md/grammar.md.
+/// Nested data describes syntax families, without choosing a storage layout.
+/// Name resolution, type checking, and implementation claims belong to later analysis.
+use inputs::SourceFile;
+use inputs::SourceReference;
+
+/// Source correspondence and documentation are available at every syntax node.
+data Node<T> {
+    source: SourceReference;
+    documentation: [DocComment];
+    parsed: Parsed<T>;
+}
+
+/// Incomplete input remains representable without inventing valid syntax.
+data Parsed<T> {
+    data Present { value: T; }
+    data Missing { }
+    data Unrecognized { }
+    data Ambiguous { alternatives: [T]; }
+}
+
+/// Original spelling, including escapes; decoding rules are a separate concern.
+data SourceText {
+    text: String;
+}
+
+data Identifier {
+    spelling: SourceText;
+}
+
+data DocComment {
+    source: SourceReference;
+    text: SourceText;
+}
+
+data Intent {
+    source: SourceReference;
+    text: SourceText;
+    delimiter: IntentDelimiter;
+}
+
+enum IntentDelimiter {
+    SingleQuote,
+    TripleSingleQuote,
+}
+
+/// The identifier after @ is syntax, not yet a resolved actor identity.
+data Attribution {
+    actor: Node<Identifier>;
+}
+
+/// The grammar's or_intent<G>, including recursively attached attribution.
+data OrIntent<T> {
+    data IntentOnly { intent: Intent; }
+    data Structured { value: T; }
+    data WithIntent {
+        value: T;
+        intent: Intent;
+    }
+    data Attributed {
+        subject: Node<OrIntent<T>>;
+        attribution: Node<Attribution>;
+    }
+
+    assert PreserveBoth: 'A proposed structure and its retained intent remain distinct even when they disagree.'
+}
+
+data Name {
+    form: OrIntent<Identifier>;
+}
+
+/// A Bloom path separated by ::, distinct from the filesystem Path prelude type.
+data BloomPath {
+    segments: [Node<PathSegment>];
+    assert Nonempty: 'A complete path has at least one segment.'
+}
+
+data PathSegment {
+    name: Node<Name>;
+    arguments: [Node<Type>];
+}
+
+/// One file defines a module. The optional header supplies parameters, not a name.
+data ModuleSyntax {
+    source: SourceFile;
+    header: Option<Node<ModuleHeader>>;
+    items: [Node<Item>];
+}
+
+data ModuleHeader {
+    generics: [Node<GenericParameter>];
+    parameters: [Node<Parameter>];
+    constraints: [Node<WherePredicate>];
+}
+
+data Item {
+    data DeclarationItem { declaration: Node<DeclarationSyntax>; }
+    data ConditionItem { condition: Node<ConditionSyntax>; }
+    data IntentItem { intent: Intent; }
+}
+
+/// The addressable syntax represented by a declaration in the resolved model.
+data EntitySyntax {
+    data DeclarationEntity { declaration: Node<DeclarationSyntax>; }
+    data FieldEntity { field: Node<Field>; }
+    data VariantEntity { variant: Node<Variant>; }
+    data ConditionEntity { condition: Node<ConditionSyntax>; }
+}
+
+data DeclarationSyntax {
+    ghost: GhostModifier;
+
+    data Import {
+        path: Node<BloomPath>;
+        alias: Option<Node<Name>>;
+    }
+    data DataDeclaration {
+        header: NamedHeader;
+        members: [Node<DataMember>];
+    }
+    data StructDeclaration {
+        header: NamedHeader;
+        members: [Node<DataMember>];
+    }
+    data EnumDeclaration {
+        header: NamedHeader;
+        members: [Node<EnumMember>];
+    }
+    data FunctionDeclaration {
+        header: NamedHeader;
+        execution: FunctionMode;
+        parameters: [Node<Parameter>];
+        return_type: Option<Node<Type>>;
+        /// Absent for a signature ending in a semicolon.
+        body: Option<Node<Block>>;
+    }
+    data TraitDeclaration {
+        header: NamedHeader;
+        items: [Node<Item>];
+    }
+    data ImplDeclaration {
+        generics: [Node<GenericParameter>];
+        target: ImplTarget;
+        constraints: [Node<WherePredicate>];
+        items: [Node<Item>];
+    }
+    data DiagramDeclaration {
+        name: Node<Name>;
+        source: MermaidSource;
+    }
+}
+
+enum GhostModifier {
+    Ordinary,
+    Ghost,
+}
+
+enum FunctionMode {
+    Synchronous,
+    Async,
+}
+
+data NamedHeader {
+    name: Node<Name>;
+    generics: [Node<GenericParameter>];
+    constraints: [Node<WherePredicate>];
+}
+
+data ImplTarget {
+    data Inherent { target: Node<Type>; }
+    data TraitImplementation {
+        trait_type: Node<Type>;
+        target: Node<Type>;
+    }
+}
+
+/// Triple-quoted Mermaid source is not interpreted as natural language intent.
+data MermaidSource {
+    source: SourceReference;
+    text: SourceText;
+}
+
+data DataMember {
+    data FieldMember { field: Node<Field>; }
+    data NestedDeclaration { declaration: Node<DeclarationSyntax>; }
+    data DataCondition { condition: Node<ConditionSyntax>; }
+    data DataIntent { intent: Intent; }
+}
+
+data Field {
+    ghost: GhostModifier;
+    name: Node<Name>;
+    type: Node<Type>;
+}
+
+data EnumMember {
+    data VariantMember { variant: Node<Variant>; }
+    data EnumCondition { condition: Node<ConditionSyntax>; }
+    data EnumIntent { intent: Intent; }
+}
+
+data Variant {
+    name: Node<Name>;
+    /// Distinguishes a bare variant from one with an empty braced body.
+    members: Option<[Node<DataMember>]>;
+}
+
+data GenericParameter {
+    /// Omitted kinds default to type; explicit intent kinds remain uninterpreted.
+    kind: Option<ParameterKind>;
+    name: Node<Name>;
+    bounds: [Node<BloomPath>];
+}
+
+data ParameterKind {
+    data TypeParameter { }
+    data IntentParameter { intent: Intent; }
+}
+
+data Parameter {
+    data NamedParameter {
+        name: Node<Name>;
+        type: Node<Type>;
+    }
+    data IntentParameter { intent: Intent; }
+}
+
+data WherePredicate {
+    data BoundsPredicate {
+        type: Node<Type>;
+        bounds: [Node<BloomPath>];
+        assert Nonempty: 'A bounds predicate has at least one bound.'
+    }
+    data IntentPredicate { intent: Intent; }
+}
+
+/// Every type position, including complete compound types, admits intent.
+data Type {
+    form: OrIntent<StructuredType>;
+}
+
+data StructuredType {
+    permission: Option<Permission>;
+    shape: TypeShape;
+}
+
+data TypeShape {
+    data SingleType { atom: Node<TypeAtom>; }
+    data RangeType {
+        start: Node<TypeAtom>;
+        end: Node<TypeAtom>;
+    }
+}
+
+data Permission {
+    data Given { }
+    data Shared { }
+    data Mutable { }
+    data SharedMutable { }
+    data FromArguments {
+        sources: [Node<BloomPath>];
+        assert Nonempty: 'A permission source list contains at least one path.'
+    }
+}
+
+data TypeAtom {
+    form: OrIntent<StructuredTypeAtom>;
+}
+
+data StructuredTypeAtom {
+    data PathType { path: Node<BloomPath>; }
+    data ListType { element: Node<Type>; }
+    data MapType {
+        key: Node<Type>;
+        value: Node<Type>;
+    }
+    data SetType { element: Node<Type>; }
+    /// Zero or more elements; a one-element tuple is distinct from grouping.
+    data TupleType { elements: [Node<Type>]; }
+    data GroupedType { type: Node<Type>; }
+    data PredicatedType {
+        type: Node<Type>;
+        predicate: Node<Expression>;
+    }
+}
+
+data ConditionSyntax {
+    kind: ConditionKind;
+    name: Option<Node<Name>>;
+    claim: Node<Expression>;
+}
+
+enum ConditionKind {
+    Assert,
+    Requires,
+    Ensures,
+}
+
+/// Statements retain order; the representation of a block result is provisional.
+data Block {
+    statements: [Node<Statement>];
+    /// Rules for selecting a final expression as the block result remain open.
+    result: Option<Node<Expression>>;
+}
+
+data Statement {
+    data DeclarationStatement { declaration: Node<DeclarationSyntax>; }
+    data ConditionStatement { condition: Node<ConditionSyntax>; }
+    data LetStatement {
+        ghost: GhostModifier;
+        pattern: Node<Pattern>;
+        type: Option<Node<Type>>;
+        value: Node<Expression>;
+    }
+    data Assignment {
+        target: Node<Expression>;
+        operator: AssignmentOperator;
+        value: Node<Expression>;
+    }
+    /// Ends at a newline, explicit semicolon, enclosing }, or end of file.
+    data ExpressionStatement { expression: Node<Expression>; }
+    /// A control-flow expression used without a terminating semicolon.
+    data ControlStatement { expression: Node<StructuredExpression::ControlExpression>; }
+    data IntentStatement { intent: Intent; }
+}
+
+data Expression {
+    form: OrIntent<StructuredExpression>;
+}
+
+data StructuredExpression {
+    data PathExpression { path: Node<BloomPath>; }
+    data LiteralExpression { literal: Node<Literal>; }
+    data GroupedExpression { expression: Node<Expression>; }
+    data BlockExpression { block: Node<Block>; }
+    data UnaryExpression {
+        operator: UnaryOperator;
+        operand: Node<Expression>;
+    }
+    data BinaryExpression {
+        left: Node<Expression>;
+        operator: BinaryOperator;
+        right: Node<Expression>;
+    }
+    data Call {
+        callee: Node<Expression>;
+        arguments: [Node<Expression>];
+    }
+    /// Method calls compose member selection with Call.
+    data MemberAccess {
+        receiver: Node<Expression>;
+        member: Node<PathSegment>;
+    }
+    data Index {
+        receiver: Node<Expression>;
+        index: Node<Expression>;
+    }
+    data Await { operand: Node<Expression>; }
+    /// Postfix x!, distinct from prefix logical negation.
+    data MutableReference { operand: Node<Expression>; }
+    /// The receiver and member in x→share or x→method().
+    data GiveMember {
+        receiver: Node<Expression>;
+        member: Node<PathSegment>;
+    }
+    data AsyncBlock { block: Node<Block>; }
+    data TupleExpression { elements: [Node<Expression>]; }
+    data ListExpression { elements: [Node<Expression>]; }
+    data MapExpression {
+        entries: [Node<MapEntry>];
+        assert NonemptyForNow: 'The current grammar requires at least one entry; empty-map syntax remains open.'
+    }
+    data SetExpression { elements: [Node<Expression>]; }
+
+    data ControlExpression {
+        data If {
+            condition: Node<Expression>;
+            then: Node<Block>;
+            otherwise: Option<ElseBranch>;
+        }
+        data Match {
+            value: Node<Expression>;
+            arms: [Node<MatchArm>];
+        }
+        data For {
+            pattern: Node<Pattern>;
+            iterable: Node<Expression>;
+            body: Node<Block>;
+        }
+        data While {
+            condition: Node<Expression>;
+            body: Node<Block>;
+        }
+        data Loop { body: Node<Block>; }
+    }
+
+    data JumpExpression {
+        data Return { value: Option<Node<Expression>>; }
+        data Break { value: Option<Node<Expression>>; }
+        data Continue { }
+    }
+}
+
+data MapEntry {
+    key: Node<Expression>;
+    value: Node<Expression>;
+}
+
+data ElseBranch {
+    data ElseBlock { block: Node<Block>; }
+    data ElseIf { branch: Node<StructuredExpression::ControlExpression::If>; }
+}
+
+data MatchArm {
+    pattern: Node<Pattern>;
+    guard: Option<Node<Expression>>;
+    body: Node<Expression>;
+}
+
+data Pattern {
+    form: OrIntent<StructuredPattern>;
+}
+
+data StructuredPattern {
+    data Wildcard { }
+    data PathPattern { path: Node<BloomPath>; }
+    data LiteralPattern { literal: Node<Literal>; }
+    /// Parenthesized patterns; grouping versus tuple rules are still provisional.
+    data ParenthesizedPattern {
+        elements: [Node<Pattern>];
+        assert NonemptyForNow: 'The current pattern grammar requires at least one element.'
+    }
+    data ConstructorPattern {
+        constructor: Node<BloomPath>;
+        elements: [Node<Pattern>];
+        assert NonemptyForNow: 'The current constructor-pattern grammar requires at least one element.'
+    }
+}
+
+/// Preserve literal spelling; numeric inference and decoding are later operations.
+data Literal {
+    data Number { spelling: NumericSpelling; }
+    data StringLiteral { spelling: StringSpelling; }
+    data BooleanLiteral { value: BooleanValue; }
+}
+
+data NumericSpelling { text: SourceText; }
+data StringSpelling { text: SourceText; }
+
+enum BooleanValue {
+    True,
+    False,
+}
+
+enum UnaryOperator {
+    /// !
+    Not,
+    /// -
+    Negate,
+    /// +
+    Positive,
+    /// *
+    Dereference,
+}
+
+enum BinaryOperator {
+    /// +
+    Add,
+    /// -
+    Subtract,
+    /// *
+    Multiply,
+    /// /
+    Divide,
+    /// %
+    Remainder,
+    /// ==
+    Equal,
+    /// !=
+    NotEqual,
+    /// <
+    Less,
+    /// <=
+    LessOrEqual,
+    /// >
+    Greater,
+    /// >=
+    GreaterOrEqual,
+    /// &&
+    LogicalAnd,
+    /// ||
+    LogicalOr,
+    /// &
+    BitAnd,
+    /// |
+    BitOr,
+    /// ^
+    BitXor,
+    /// <<
+    ShiftLeft,
+    /// >>
+    ShiftRight,
+    /// ..; endpoint interpretation remains open.
+    Range,
+    /// ..=
+    InclusiveRange,
+}
+
+enum AssignmentOperator {
+    /// =
+    Assign,
+    /// +=
+    AddAssign,
+    /// -=
+    SubtractAssign,
+    /// *=
+    MultiplyAssign,
+    /// /=
+    DivideAssign,
+    /// %=
+    RemainderAssign,
+    /// &=
+    BitAndAssign,
+    /// |=
+    BitOrAssign,
+    /// ^=
+    BitXorAssign,
+    /// <<=
+    ShiftLeftAssign,
+    /// >>=
+    ShiftRightAssign,
+}
+
+assert AuthoredSyntax: '''
+Keep source correspondence, documentation, intent, attribution, grouping, and
+item order. Retained source text supplies punctuation and trivia that are not
+separate AST fields. Syntax paths have not yet been resolved to model entities.
+'''
+
+assert ExpressionLineBoundaries: '''
+A complete expression ends at a newline. Only an incomplete expression continues
+onto the next line: for example, it still needs an operand, member, or closing
+grouping, argument, or collection delimiter. A block body has its own statement
+boundaries even while its closing brace is pending. Newlines within literals
+belong to the literal. Indentation, name resolution, and tokens on the next line
+must not retroactively extend a complete expression. In particular, foo followed
+by a newline and (bar) is two expressions, not a call; return followed by a newline
+has no value, and an optional else must start on the closing branch brace's line.
+Explicit semicolons separate statements but do not repair incomplete expressions.
+'''
+
+assert NoPrematureResolution: '''
+Malformed or ambiguous source can be represented with diagnostics. Do not
+silently treat it as valid syntax or use intent as a catch-all for parser errors.
+Operator precedence, set-versus-block parsing, and other open grammar decisions
+remain open; these data types do not select their resolution.
+'''

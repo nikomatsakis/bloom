@@ -5,4 +5,5 @@
 - [Design principles](./principles.md)
 - [Vision](./vision.md)
 - [Roadmap](./roadmap.md)
+- [Idea backlog](./backlog.md)
 - [Grammar](./grammar.md)

@@ -8,14 +8,16 @@ already implemented.
 
 ## Models and shared infrastructure
 
-A `bloom.toml` defines a workspace, listing its Bloom models and associated Rust
+A `Bloom.toml` defines a workspace, listing its Bloom models and associated Rust
 sources. Users can specify models and Rust crates explicitly. The listing can
 also be populated by discovery starting from `.`: directories containing
-`bloom-model.toml` identify Bloom models, and those containing `Cargo.toml`
+`Model.toml` identify Bloom models, and those containing `Cargo.toml`
 identify Rust crates or Cargo workspaces. TOML schemas, traversal options, and
 when discovery writes the configuration remain to be designed.
 
-A model is the top-level package. Files define its modules, and modules and
+A model is one top-level view of a system, loosely corresponding to a Rust crate.
+Its directory contains `Model.toml` with model metadata and the `.bloom` files.
+Files define its modules, and modules and
 declarations form addressable paths. Multiple models can describe different views
 of the same system, connected by shared concept anchors. Named conditions, fields,
 functions, and diagrams must be addressable alongside types.

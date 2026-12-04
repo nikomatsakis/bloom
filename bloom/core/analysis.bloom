@@ -1,12 +1,19 @@
 /// Core model: answers to questions about Bloom, independent of scheduling or caching.
-use claims::Declaration;
+use model::Declaration;
+use inputs::SourceFile;
+use inputs::SourceReference;
+use syntax::ModuleSyntax;
 
 data Source {
-    'A Bloom file identity, text, and revision within a model.'
+    file: SourceFile;
+    /// Identifies the input revision used for this analysis.
+    reference: SourceReference;
 }
 
-data Syntax {
-    'Declarations, conditions, diagrams, pseudocode, intent, attribution, and source correspondence.'
+/// Parsing produces an authored tree and findings, without resolving its names.
+data ParseResult {
+    syntax: ModuleSyntax;
+    findings: [Finding];
 }
 
 data Finding {
@@ -15,9 +22,10 @@ data Finding {
     explanation: 'the basis and limits of the finding';
 }
 
-fn parse(source: Source) -> 'syntax and located diagnostics' {
+fn parse(source: Source) -> ParseResult {
     'Parse the file, retaining authored information and recovering where useful.'
     ensures PreserveIntent: 'Keep intent and proposed structure distinct, including when they disagree.'
+    ensures RecoveryIsVisible: 'Missing, unrecognized, and ambiguous syntax is retained with located findings.'
 }
 
 fn resolve(context: 'models and scopes', path: 'a Bloom path') -> 'a target or resolution findings' {

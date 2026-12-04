@@ -1,9 +1,9 @@
 /// The inputs on the whiteboard, independent of how they are loaded or cached.
 /// TOML field names and discovery options are still to be designed.
 
-/// bloom.toml defines the collection of models and implementation sources in a workspace.
+/// Bloom.toml defines the collection of models and implementation sources in a workspace.
 data Workspace {
-    /// The bloom.toml path.
+    /// The Bloom.toml path.
     configuration: Path;
     models: [ModelEntry];
     rust: [RustEntry];
@@ -12,7 +12,8 @@ data Workspace {
 }
 
 data ModelEntry {
-    /// The bloom-model.toml identifying this model.
+    /// The Model.toml containing metadata for this top-level view of the system.
+    /// Its directory contains the model's .bloom files and submodules.
     manifest: Path;
     sources: [Path];
 }
@@ -31,14 +32,14 @@ data DiscoveredEntries {
 /// The caller uses . as the default starting directory.
 fn discover(start: Path) -> DiscoveredEntries {
     'Inspect the starting directory and its subdirectories for model and Cargo manifests.'
-    'A directory containing bloom-model.toml identifies a Bloom model.'
+    'A directory containing Model.toml identifies a Bloom model.'
     'A directory containing Cargo.toml identifies a Rust crate or Cargo workspace.'
 
     ensures ReadOnly: 'Discovery reports entries without modifying discovered files.'
     'Traversal exclusions, symlinks, nested workspace boundaries, and Cargo member expansion remain open.'
 }
 
-fn populate_workspace(configuration: 'existing or new bloom.toml contents', discovered: DiscoveredEntries)
+fn populate_workspace(configuration: 'existing or new Bloom.toml contents', discovered: DiscoveredEntries)
     -> 'workspace configuration populated with model and Rust source entries'
 {
     'Use discovery results to populate the workspace listing while retaining explicit entries.'

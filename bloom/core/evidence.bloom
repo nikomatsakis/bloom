@@ -1,9 +1,13 @@
 /// Core model: evidence gathering and deterministic enforcement are separate operations.
 use claims::Claim;
+use model::Actor;
+use inputs::SourceReference;
 
 data Dependency {
-    subject: 'a source entity, file, linked concept, checker definition, or other input';
-    recorded_value: 'the relevant text, contents, or revision used for the assessment';
+    /// Identifies a source entity, file, linked concept, checker definition, or other input.
+    subject: 'a source reference or an identifier for a model entity, concept, checker, or other input';
+    /// The relevant contents or revision used for the assessment.
+    recorded_value: 'a text snapshot or content hash';
 
     assert SufficientInputs: '''
     Include the inputs actually relied on, not only the checked function text.
@@ -14,21 +18,47 @@ data Dependency {
 
 /// The finding and permission to proceed are different pieces of information.
 data Outcome {
-    assessment: 'supported, contradicted, TODO, unimplemented, out of scope, or inconclusive';
-    may_continue: 'a binary signal determined by the explicit acceptance rules';
-    explanation: 'why this assessment permits or blocks further work';
+    assessment: Assessment;
+    /// Whether the explicit acceptance rules permit further work.
+    may_continue: bool;
+    /// Why this assessment permits or blocks further work.
+    explanation: String;
 
     assert NoFalseProof: 'Permission to continue does not turn a deferred or unresolved claim into a proven claim.'
 }
 
+enum Assessment {
+    Supported,
+    Contradicted,
+    Todo,
+    Unimplemented,
+    OutOfScope,
+    Inconclusive,
+}
+
+/// A recorded assessment or explicit deferral, tied to its claim and inputs.
 data Evidence {
+    /// The claim being assessed, including built-in subclaims.
     claim: Claim;
-    inputs: 'the Dependencies used to reach the conclusion';
-    author: 'the human, agent, or deterministic tool that gathered the evidence';
-    method: 'what was done to assess the claim';
-    rationale: 'the justification for the conclusion';
+    /// The dependencies used to reach the conclusion, including the claim revision.
+    inputs: [Dependency];
+    /// The human, agent, or deterministic tool that gathered the evidence.
+    author: Actor;
+    /// What was done to assess the claim.
+    method: String;
+    /// The justification for the conclusion.
+    rationale: String;
     outcome: Outcome;
-    deferral: 'an optional explicit citation of a TODO, unimplemented, or out-of-scope source record';
+    /// An explicit citation of a TODO, unimplemented, or out-of-scope source record, when deferred.
+    deferral: Option<SourceReference>;
+
+    assert Coverage: 'Every claim requires evidence; an explicit citation of a TODO or out-of-scope record can account for deferred work.'
+
+    assert Freshness: 'CI fails when evidence is absent or its recorded inputs have changed, without repeating agent assessments.'
+
+    assert DeferralIsNotProof: 'Evidence may permit progress while explicitly recording that a claim remains unproven.'
+
+    assert AssessmentIsNotConfirmation: 'Proposing intent, confirming intent, and checking conformance are distinct facts.'
 
     assert ExplicitDeferral: '''
     A deferral cites an identifiable record in Bloom or implementation source
@@ -44,7 +74,7 @@ fn gather(claim: Claim, context: 'available model and implementation inputs') ->
     'This operation may involve agent judgment and need not be deterministic.'
 }
 
-fn check_evidence(claims: 'all claims in the selected model scope', current: 'current inputs and evidence')
+fn check_evidence(claims: [Claim], current: 'a record of current inputs and evidence')
     -> 'a report of evidence coverage, stale inputs, assessments, and whether work may proceed'
 {
     for claim in claims {

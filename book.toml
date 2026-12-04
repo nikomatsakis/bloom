@@ -1,5 +1,14 @@
 [book]
 title = "Bloom"
-authors = ["Niko Matsakis"]
+description = "A metastructure for specification"
 language = "en"
-src = "md"
+src = "book"
+
+[build]
+build-dir = "target/anchorbook"
+create-missing = false
+
+[preprocessor.anchorbook]
+command = "anchorbook md"
+config = "anchorbook.toml"
+after = ["links"]

@@ -1,8 +1,0 @@
-description = ""
-
-[[agent]]
-username = "agent"
-
-[[author]]
-name = "Niko Matsakis"
-username = "nikomatsakis"

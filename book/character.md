@@ -7,7 +7,7 @@ The Rust flora starts with Rust's top-level grammar for declarations. At most po
 > Authority: `R-rust-declaration-intent`
 > - Criterion `declarations` [test]: Parse a Rust struct with concrete named fields and a function signature with concrete parameter and return types and an intention body. Check that the declaration kinds, names, fields, parameters, and return type are preserved.
 > - Criterion `intention-positions` [test]: Parse the `Character` example below with each supported delimiter form. Check that the parser recognizes one intention as the type of `attributes` and the other as a whole field entry. The concrete `name` field retains its type.
-> - Criterion `function-body` [test]: For the same function signature, accept a body containing only intent and one mixing intent with an item whose varietal references the core `#code` tag. Reject an item whose varietal lacks that tag.
+> - Criterion `function-body` [test]: For the same function signature, accept a body containing only intent and one mixing intent with an item whose kind references the core `#code` tag. Reject an item whose kind lacks that tag.
 
 For example, a function can specify its Rust signature and describe its behavior with an intent on the next line.
 
@@ -35,6 +35,6 @@ struct Character {
 :::
 ```
 
-This declaration belongs to the Rust `struct` varietal. The intention on `attributes` describes the type of one named field. The inventory intention occupies a whole field position and can describe several Rust fields together.
+This declaration belongs to the Rust `struct` kind. The intention on `attributes` describes the type of one named field. The inventory intention occupies a whole field position and can describe several Rust fields together.
 
 Bloom’s paragraph rule keeps `#[derive(Serialize)]` with the following `struct Character` and passes both to the Rust flora. The Rust flora parses the attribute and determines what it means for verification.

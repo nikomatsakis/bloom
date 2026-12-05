@@ -1,6 +1,6 @@
 # Specifying WIT interfaces
 
-The Wasm flora supplies the `wit` varietal. A declaration takes the form `wit name { … }`. The body describes WIT content and can use quoted intent where the author wants to leave a detail open.
+The Wasm flora supplies the `wit` kind. A declaration takes the form `wit name { … }`. The body describes WIT content and can use quoted intent where the author wants to leave a detail open.
 
 > **`A-wit-declaration`**: **A named WIT declaration can be checked against its annotated WIT file**
 > Property: A `.wit` file identifies its Bloom declaration through an annotation. Verification checks the file’s WIT structure against the concrete parts of the declaration and assesses each intent in its grammar position.
@@ -31,4 +31,4 @@ wit flora-contract {
 
 A `.wit` file could identify the declaration with a comment such as `// bloom: flora-contract`. That spelling is illustrative. The verifier first resolves the correspondence, then checks the content. For example, changing the Bloom resource specification to `resource check-context { ''operations for gathering evidence during this check'' }` would give the verifier a question about those operations. The Bytecode Alliance’s [Tree-sitter WIT grammar](https://github.com/bytecodealliance/tree-sitter-wit) is a starting point for the concrete syntax.
 
-This example describes part of Bloom’s interface using Bloom itself. Anchor Book suggests another possibility: an anchor already names a property, cites its authority, and carries criteria. An Anchor Book flora could give an anchor a varietal and expose its authority references as labeled links. How its criteria would participate in Bloom verification is an open design question.
+This example describes part of Bloom’s interface using Bloom itself. Anchor Book suggests another possibility: an anchor already names a property, cites its authority, and carries criteria. An Anchor Book flora could give an anchor a kind and expose its authority references as labeled links. How its criteria would participate in Bloom verification is an open design question.

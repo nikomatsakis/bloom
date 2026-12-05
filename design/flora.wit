@@ -5,17 +5,17 @@ package bloom:flora;
 interface declarations {
     use verification.{check-context};
 
-    /// A varietal or tag identified by its declaring flora and its local name.
+    /// A kind or tag identified by its declaring flora and its local name.
     record qualified-name {
         flora: string,
         name: string,
     }
 
-    /// One instance of a varietal. Bloom owns the handle returned by
+    /// One instance of a kind. Bloom owns the handle returned by
     /// `instantiate` or `blossom` and calls the instance methods on that handle.
     resource declaration {
         /// The kind of declaration, such as `rust.struct`.
-        varietal: func() -> qualified-name;
+        kind: func() -> qualified-name;
         /// The optional name given to this declaration, such as `Character`.
         /// An anonymous flowchart returns `none`, even inside a named function.
         name: func() -> option<string>;
@@ -66,7 +66,7 @@ interface declarations {
         target: string,
     }
 
-    /// One property the varietal can check for this declaration.
+    /// One property the kind can check for this declaration.
     record criterion {
         /// Identifies the property when Bloom calls `check` on this declaration.
         key: string,
@@ -74,7 +74,7 @@ interface declarations {
         markdown: option<string>,
     }
 
-    /// The links and criteria the varietal derives from one declaration.
+    /// The links and criteria the kind derives from one declaration.
     record analysis {
         links: list<link>,
         criteria: list<criterion>,
@@ -104,7 +104,7 @@ interface verification {
     resource check-context;
 }
 
-/// The tags and varietals a flora makes available to Bloom.
+/// The tags and kinds a flora makes available to Bloom.
 interface vocabulary {
     use declarations.{qualified-name, declaration};
     use syntax.{parse};
@@ -115,14 +115,14 @@ interface vocabulary {
     }
 
     /// A kind of declaration with a grammar and operations on its instances.
-    resource varietal {
-        /// The varietal's local name within this flora, such as `struct`.
+    resource kind {
+        /// The kind's local name within this flora, such as `struct`.
         name: func() -> string;
-        /// Tags that make this varietal eligible in matching paragraph lists.
+        /// Tags that make this kind eligible in matching paragraph lists.
         tags: func() -> list<qualified-name>;
         /// Bloom's grammar.json dialect. Item lists appear inline as SYMBOL names.
         grammar-json: func() -> string;
-        /// Whether this varietal supplies a blossom rule.
+        /// Whether this kind supplies a blossom rule.
         can-blossom: func() -> bool;
 
         /// Receive an owned handle to this declaration’s selected parse.
@@ -130,11 +130,11 @@ interface vocabulary {
         instantiate: func(input: parse) -> result<declaration, string>;
     }
 
-    /// The flora's name, the tags it declares, and handles to its varietals.
+    /// The flora's name, the tags it declares, and handles to its kinds.
     record flora-description {
         name: string,
         declared-tags: list<tag>,
-        varietals: list<varietal>,
+        kinds: list<kind>,
     }
 
     /// Discover the vocabulary exported by this component.

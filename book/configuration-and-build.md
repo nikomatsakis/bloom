@@ -6,16 +6,16 @@ A project author checks in `Bloom.toml` to tell Bloom where to find declarations
 > Property: The manifest’s `[discovery]` section configures source discovery. A `Bloom.toml` can live in any eligible directory, including one without a `Cargo.toml`. Its `[flora]` entries accept a registry version requirement, a relative path within the local workspace, or `workspace = true` to inherit the named entry from the outer Cargo workspace’s `[workspace.dependencies]`.
 > Authority: `R-project-sources`; `R-flora-build`
 > - Criterion `manifest` [test]: Load a project with an empty `Bloom.toml` and check that discovery uses the defaults below. Remove the manifest and check that Bloom reports the missing `Bloom.toml`.
-> - Criterion `discovery-schema` [test]: In `[discovery]`, accept a string `src` and an `extensions` table with Boolean `bloom` and `md` entries. Reject an unknown discovery field, an unknown extension, or an incorrectly typed value.
+> - Criterion `discovery-schema` [test]: In `[discovery]`, accept a string `src` and an `extensions` table with Boolean `bloom`, `md`, and `rs` entries. Reject an unknown discovery field, an unknown extension, or an incorrectly typed value.
 > - Criterion `flora-requirements` [test]: Configure two crate names with distinct version ranges in `[flora]` and check that each generated dependency carries its corresponding requirement. Reject an invalid version requirement.
 > - Criterion `workspace-flora` [test]: From a nested manifest without a sibling `Cargo.toml`, select an outer workspace dependency by name with `workspace = true`. Resolve its configured package. Removing that workspace dependency produces an error even if the package remains a workspace member.
 
-> **`A-project-sources`**: **A Bloom project reads standalone declarations and declarations embedded in Markdown**
-> Property: Bloom searches recursively under `discovery.src`, relative to `Bloom.toml`. It reads declarations directly from enabled `.bloom` files and from Bloom directives in enabled `.md` files. Both contribute to the same program. Discovery continues through nested manifests, follows `.gitignore` rules and skips the entire outer workspace `target/` subtree. Bloom reads each discovered source once with the flora selected by its nearest enclosing `Bloom.toml`.
+> **`A-project-sources`**: **A Bloom project reads standalone declarations and declarations embedded in Markdown or Rust comments**
+> Property: Bloom searches recursively under `discovery.src`, relative to `Bloom.toml`. It reads declarations directly from enabled `.bloom` files and from Bloom directives in enabled `.md` files and supported line comments in enabled `.rs` files. All three source forms contribute to the same program. Discovery continues through nested manifests, follows `.gitignore` rules and skips the entire outer workspace `target/` subtree. Bloom reads each discovered source once with the flora selected by its nearest enclosing `Bloom.toml`.
 > Authority: `R-project-sources`
-> - Criterion `discovery` [test]: Set `src` to `spec`, place distinct declarations in `spec/character.bloom` and `spec/design/inventory.md`, and place a third outside `spec/`. Discover exactly the first two. Disable each extension in turn and discover only the other declaration.
-> - Criterion `source-forms` [test]: Put a uniquely recognizable struct declaration in `character.bloom`. In a second project, put the same body in a Bloom directive in `character.md`. Check that both yield the same declaration name, varietal, and field criteria.
-> - Criterion `nested-ownership` [test]: Select distinct flora in root and child manifests whose scans overlap. Discover one child declaration exactly once and resolve its varietal with the child manifest. A root-only flora is unavailable there until the child selects it.
+> - Criterion `discovery` [test]: Set `src` to `spec`, place distinct declarations in `spec/character.bloom`, `spec/design/inventory.md`, and a comment section in `spec/inventory.rs`, and place a fourth outside `spec/`. Discover exactly the first three. Disable each extension in turn and discover only the other two declarations.
+> - Criterion `source-forms` [test]: Put a uniquely recognizable struct declaration in `character.bloom`. In a second project, put the same body in a Bloom directive in `character.md`. In further projects, put the same directive in `//` and `///` comments in `character.rs`. Check that all four yield the same declaration name, kind, and field criteria.
+> - Criterion `nested-ownership` [test]: Select distinct flora in root and child manifests whose scans overlap. Discover one child declaration exactly once and resolve its kind with the child manifest. A root-only flora is unavailable there until the child selects it.
 > - Criterion `excluded-files` [test]: Put manifests and sources under `target/debug/` and in a Git-ignored directory. Discover none of them. Outside `target/`, check that a file re-included by a `.gitignore` negation in a scanned directory is discovered.
 
 > **`A-local-flora-paths`**: **Local flora paths must resolve to eligible Cargo packages inside the outer workspace root**
@@ -46,12 +46,12 @@ A project author checks in `Bloom.toml` to tell Bloom where to find declarations
 
 ## Configuring a project
 
-The `[discovery]` values below are the defaults. Each extension switch defaults independently to `true`, so `extensions = { md = false }` selects standalone Bloom files only. The `[flora]` entry is an example crate name and version range.
+The `[discovery]` values below are the defaults. Each extension switch defaults independently to `true`, so `extensions = { md = false, rs = false }` selects standalone Bloom files only. The `[flora]` entry is an example crate name and version range.
 
 ```toml
 [discovery]
 src = "."
-extensions = { bloom = true, md = true }
+extensions = { bloom = true, md = true, rs = true }
 
 [flora]
 example-flora = "1.x"

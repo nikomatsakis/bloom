@@ -22,3 +22,15 @@ mdbook build
 ```
 
 Open `target/anchorbook/index.html` to read the rendered book. The structural check and render exercise the Book. The examples describe the planned Bloom verifier.
+
+## Publishing the book
+
+The `Publish book` GitHub Actions workflow installs the same pinned tools, checks
+the Book structure, and builds it on pull requests and pushes to `main`. Successful
+builds on `main` publish `target/anchorbook` to
+[GitHub Pages](https://nikomatsakis.github.io/bloom/). The workflow can also be run
+manually on `main` from the Actions tab.
+
+In the repository's Settings → Pages, the publishing source must be **GitHub
+Actions**. Keep the tool versions in `.github/workflows/book.yml` and the local
+installation commands above in sync.

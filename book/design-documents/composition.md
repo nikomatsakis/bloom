@@ -14,7 +14,7 @@ The `wasm.wit` kind makes Bloom itself an interesting subject for specification.
 
 In `struct Character`, the kind is `rust.struct` and the declaration name is `Character`. In a function containing two anonymous `flowchart { … }` declarations, both diagrams have the same kind and enclosing implementation outline. Each diagram still has its own graph node. This is why the declaration resource exposes `name()` as optional and the kind supplies the answer from its syntax.
 
-Bloom supplies the successful parse when it asks the selected kind to instantiate a declaration. In a section with two adjacent structs, each instance gets the subtree for its own struct. The draft exposes that subtree through a host-backed `parse` resource. The flora owns the handle and can call `tree-json()` to obtain the snapshot. It can retain the handle or extract what it needs during instantiation. Bloom retains the returned declaration handle and calls `analyze`, `check`, and `blossom` on that instance. This makes the same parsed syntax available across calls while each verification still gets its own outline stack and host context.
+Bloom supplies the successful parse when it asks the selected kind to instantiate a declaration. In a section with two adjacent structs, each instance gets the subtree for its own struct. The draft exposes that subtree through a host-backed `parse` resource. The flora owns the handle and can call `tree-json()` to obtain the snapshot. It can retain the handle or extract what it needs during instantiation. Bloom retains the returned declaration handle and calls `analyze`, `check`, `present`, and `blossom` on that instance. This makes the same parsed syntax available across calls while each verification still gets its own outline stack and host context.
 
 Blossoming returns a list of owned declaration handles. A flora can construct a declaration directly from the information it has derived and implement its analysis and checks without generating source text or a parse tree. The `parse` resource belongs to the authored-input path. How one component obtains a synthetic instance implemented by another component, and how Bloom recognizes equivalent products across expansions for the fixed-point check, remain open interface questions.
 
@@ -57,8 +57,12 @@ For example, the `equip` function’s ID has path `src/inventory.rs` and two sel
 
 How an enclosing kind supplies its resolved outline to its children remains open. Passing the same stack to `blossom` is also under consideration.
 
+## Presenting declaration instances
+
+The same instance also presents its contents to document readers. `present` takes a format and a page-occurrence ID, without a verification context. Its fragment, resource definitions, and initializer let the host compose several declarations on one page. [From declarations to checks and presentation](reading-and-checking.md#showing-declarations-in-a-book) explains the resource and initialization split.
+
 ## Resulting records
 
-- Requirements — [R-flora-vocabulary](../requirements.md#R-flora-vocabulary), [R-cross-flora-contexts](../requirements.md#R-cross-flora-contexts), [R-blossoming](../requirements.md#R-blossoming), [R-verification-graph](../requirements.md#R-verification-graph).
-- Decisions — [D-flora-grammar-format](../requirements.md#D-flora-grammar-format).
-- Anchors — [A-declaration-kind](../program.md#A-declaration-kind), [A-flora-kinds](../flora.md#A-flora-kinds), [A-itemlist-context](../flora.md#A-itemlist-context), [A-flora-grammar-dialect](../flora.md#A-flora-grammar-dialect), [A-flora-component](../component.md#A-flora-component), [A-blossoming](../flora.md#A-blossoming), [A-declaration-graph](../verification.md#A-declaration-graph), [A-mermaid-kinds](../mermaid.md#A-mermaid-kinds), [A-wit-declaration](../wasm.md#A-wit-declaration).
+- Requirements — [R-flora-vocabulary](../requirements.md#R-flora-vocabulary), [R-cross-flora-contexts](../requirements.md#R-cross-flora-contexts), [R-blossoming](../requirements.md#R-blossoming), [R-verification-graph](../requirements.md#R-verification-graph), [R-declaration-presentation](../requirements.md#R-declaration-presentation).
+- Decisions — [D-flora-grammar-format](../requirements.md#D-flora-grammar-format), [D-presentation-resources](../requirements.md#D-presentation-resources).
+- Anchors — [A-declaration-kind](../flora.md#A-declaration-kind), [A-flora-kinds](../flora.md#A-flora-kinds), [A-itemlist-context](../flora.md#A-itemlist-context), [A-flora-grammar-dialect](../flora.md#A-flora-grammar-dialect), [A-flora-component](../component.md#A-flora-component), [A-blossoming](../flora.md#A-blossoming), [A-declaration-graph](../verification.md#A-declaration-graph), [A-mermaid-kinds](../mermaid.md#A-mermaid-kinds), [A-wit-declaration](../wasm.md#A-wit-declaration).

@@ -1,10 +1,20 @@
-# What does a flora contribute?
+# Kinds and flora
 
-A *flora* is a WebAssembly component, typically written in Rust. Bloom always includes a *core flora*, which declares the `#code` tag. Each flora can declare both kinds and tags. Each kind lists references to tags declared by its own flora or by another flora.
+A **flora** extends Bloom with vocabulary for specifying a system. A project can use the Rust flora for code, the Mermaid flora for diagrams, and its own flora for concepts specific to the project. Building and providing your own flora is part of using Bloom: a workflow engine could define `workflow` and `step` declarations, with checks and presentation suited to those concepts.
+
+Each declaration has a **kind**[^declaration-kind] supplied by a flora. In `struct Configuration`, the kind is `rust.struct` and the declaration’s name is `Configuration`. In `req config ''...''`, the core flora supplies the `spec-requirement` kind and the declaration’s name is `config`. A kind determines syntax, relationships, verification criteria, and how its declarations are presented.
+
+A flora is a WebAssembly component, typically written in Rust. Bloom includes the [core flora](core.md) in every project. Authors select additional registry or local flora in [`Bloom.toml`](configuration-and-build.md). Flora use the same [component interface](component.md), so a project can add vocabulary without modifying the Bloom executable.
+
+> **`A-declaration-kind`**: **Every declaration in a program has one kind**
+> Property: A Bloom program consists of declarations. Each declaration has exactly one kind supplied by a flora. Several declarations may share a kind. Each declaration exposes an optional name determined by its kind.
+> Authority: `R-flora-vocabulary`
+> - Criterion `membership` [test]: Read a program with three distinct declarations, two of one kind and one of another. Enumerating the program yields exactly those declarations, each associated with its expected kind.
+> - Criterion `optional-name` [test]: Ask `struct Character` for its name and obtain `Character`. Ask two anonymous flowcharts in the same function for their names and obtain no name for either. Enumerating the program still yields two distinct flowchart declarations.
 
 > **`A-flora-kinds`**: **A WebAssembly flora supplies the syntax and verification vocabulary for its kinds**
-> Property: A flora is a WebAssembly component that declares tags and kinds. For each kind it supplies a name, a list of references to declared tags, a grammar in Bloom’s JSON dialect, labeled links to other declarations, and validation criteria.
-> Authority: `R-flora-vocabulary`
+> Property: A flora is a WebAssembly component that declares tags and kinds. For each kind it supplies a name, a list of references to declared tags, a grammar in Bloom’s JSON dialect, labeled links to other declarations, validation criteria, and presentation of declaration instances.
+> Authority: `R-flora-vocabulary`; `R-declaration-presentation`
 > - Criterion `core-flora` [test]: With no optional flora loaded, resolve `#code` to its declaration in the core flora. Load another flora and check that its kind can reference that same tag.
 > - Criterion `grammar` [test]: Load a WebAssembly flora supplying two named kinds with distinct grammars. For each name, parse an example unique to that kind and check its expected syntax tree.
 > - Criterion `tag-references` [test]: Give a kind one reference to a tag declared by its own flora and another to a tag declared by a second flora. Check that each resolves to its declaration and that a reference to an undeclared tag fails to resolve.
@@ -44,8 +54,15 @@ For each kind, a flora provides:
 - A **grammar** in Bloom’s JSON dialect for its syntax.
 - **Labeled links** that declarations of this kind can have to other declarations. The label expresses the relationship.
 - **Validation criteria** for declarations of this kind. The flora author can define a criterion in Rust.
+- **Presentation** of each declaration as Markdown or HTML, with any styles or scripts the surrounding page needs. [Presenting declarations](presentation.md) defines this interface.
 
 For instance, the Rust flora supplies the grammar for a `struct` declaration, including the positions where an author can describe a field in prose. It also defines how that description affects verification.
+
+## Building your own flora
+
+Start with the declarations that authors need to write and the questions that verification should answer. Supply their grammars, instantiate declarations from Bloom’s selected parses, and implement analysis, checking, and presentation on those instances. The [component interface](component.md) defines the methods, and [flora builds](configuration-and-build.md#resolving-and-building-the-components) describes selecting and building a local Cargo package.
+
+Tags let independently developed flora compose. A custom step kind can carry the core `#code` tag and appear inside a Rust function’s body without changing the Rust flora. Each flora can declare its own tags; kind references identify the flora that owns each tag.
 
 ## Blossoming
 
@@ -63,7 +80,7 @@ Writing `paragraphs[P]` in a grammar introduces a context where declarations and
 
 Each sequence puts the first item on a fresh line. Horizontal whitespace and an optional `//` comment may precede the opening line ending (LF or CRLF). Skip blank lines and ordinary comment-only lines when establishing the baseline. A `///` doc comment belongs to its declaration and counts as content.
 
-Apply the [paragraph rule](program.md#finding-declaration-paragraphs) at the list baseline. A blank line followed by content at the baseline separates sibling paragraphs. More deeply indented continuation lines stay with their paragraph. At a paragraph boundary a dedent ends the list even without a blank line, leaving that line for the enclosing grammar. A matching enclosing delimiter also ends the list, and the enclosing grammar consumes it. Delimiters and indentation inside an open nested group or multiline literal remain part of the current paragraph.
+Apply the [paragraph rule](parsing.md#finding-declaration-paragraphs) at the list baseline. A blank line followed by content at the baseline separates sibling paragraphs. More deeply indented continuation lines stay with their paragraph. At a paragraph boundary a dedent ends the list even without a blank line, leaving that line for the enclosing grammar. A matching enclosing delimiter also ends the list, and the enclosing grammar consumes it. Delimiters and indentation inside an open nested group or multiline literal remain part of the current paragraph.
 
 Each bare paragraph must be an intent or have exactly one complete reading among the kinds selected by `P`. A declaration can contain another such block with its own predicate. The predicate forms compose recursively.
 
@@ -75,7 +92,7 @@ P = #id       // the kind has this tag
 
 For example, the Rust flora could declare `#rustitem` and use `paragraphs[#rustitem]` for the contents of a module. A second flora could supply a new kind and list the Rust flora's `#rustitem` tag on it. Both references identify the same tag declaration, so the module accepts items of that kind alongside Rust structs. For example, the proposed qualified spelling for the core flora’s `code` tag gives the JSON reference `{ "type": "SYMBOL", "name": "paragraphs[#core.code]" }`. The enclosing grammar can use this reference directly. Bloom supplies the rule when it composes the loaded flora.
 
-A paragraph list also accepts the two [qualified Bloom directive forms](program.md#writing-declarations-in-markdown). For example, suppose `steps.step` carries `#code` and the Rust function body places `paragraphs[#code]` between braces.
+A paragraph list also accepts the two [qualified Bloom directive forms](parsing.md#writing-declarations-in-markdown). For example, suppose `steps.step` carries `#code` and the Rust function body places `paragraphs[#code]` between braces.
 
 ```text
 fn run() { // steps to execute
@@ -86,3 +103,5 @@ fn run() { // steps to execute
 ```
 
 The closing `:::` ends the selection of `steps.step`. The closing `}` ends the function body. The rule against nesting directives also applies here, so this example can appear as a bare declaration in a `.bloom` file.
+
+[^declaration-kind]: Here, “kind” means a kind of declaration; it does not refer to Haskell’s kinds or higher-kinded types (HKT).

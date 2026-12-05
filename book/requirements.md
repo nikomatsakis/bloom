@@ -9,7 +9,7 @@
 > Source: The Rust-first flora build design with a disposable Cargo workspace and a project-owned lockfile.
 
 > **`R-bloom-entry-points`**: **Readers and agents can use Bloom in their existing workflows**
-> Statement: Make Bloom available as an mdBook plugin, an MCP server with installation guidance, and a command-line evidence utility with guidance for agents.
+> Statement: Make Bloom available as an mdBook integration, an MCP server with installation guidance, and a command-line checker and evidence utility with guidance for agents. Provide a small Rust test adapter that locates or installs a compatible CLI and runs the same check.
 > Source: The proposed `bloom` executable and the `habeas` evidence workflow.
 
 > **`R-markdown-specification`**: **Authors can explain a design alongside the declarations that specify it**
@@ -17,7 +17,7 @@
 > Source: The design of Markdown as Bloom’s authoring surface.
 
 > **`R-flora-vocabulary`**: **Flora authors define the vocabulary of a specification**
-> Statement: Bloom must let authors specify a system using declarations whose syntax, relationships, and validation criteria come from kinds supplied by flora plugins. Every program has access to the core flora and its `#code` tag.
+> Statement: Bloom must let authors specify a system using declarations whose syntax, relationships, and validation criteria come from kinds supplied by flora plugins. Every program has access to the core flora, its named requirements, and its `#code` tag. Authors can provide their own flora without changing the Bloom executable.
 > Source: Bloom's design as a metastructure for specification, with declaration vocabularies defined by WebAssembly components.
 
 > **`R-blossoming`**: **Flora authors can express one kind in terms of others**
@@ -40,6 +40,22 @@
 > Statement: Account for every implementation field by default. Allow authors to admit extra implementation fields with an explicit trailing `..`.
 > Source: The `Character` design discussion, where adding a cached hash raised the question of which fields the specification covers.
 
+> **`R-specification-latitude`**: **Authors can constrain a system without specifying every detail**
+> Statement: Let declarations combine precise structure and prose, preserving the choices they leave open. Verify the properties expressed by each kind, including its explicit coverage rules, rather than inventing a fully specified implementation.
+> Source: The introductory `Configuration` example and the distinction between a specification and the artifacts it constrains.
+
+> **`R-core-requirements`**: **Every project can state named requirements in Markdown**
+> Statement: Supply a core declaration kind written `req name intent`, with a Markdown body and a verification obligation. Keep the named declaration distinct from the intent expression used as its body or within other declarations.
+> Source: The choice of `req config ''...''` for the introductory requirement, reusing intent delimiters instead of introducing another fence.
+
+> **`R-verification-workflow`**: **Authors can establish and revisit declaration obligations through evidence**
+> Statement: Distinguish declarations, their criteria, candidate evidence, and assessed results. Let authors review evidence files with their project, author evidence explicitly, and check its applicability to current declarations and subjects. A failed or inconclusive obligation prevents a successful program check; writing declarations or evidence alone cannot establish satisfaction.
+> Source: The spec-driven development walkthrough, trust-but-verify evidence workflow, and CLI/test-suite integration.
+
+> **`R-declaration-presentation`**: **Readers can view declarations in their surrounding documents**
+> Statement: Let each declaration kind present its instances as Markdown or HTML and declare needed styles and scripts. Hosts must compose those presentations into pages with shared resources and per-occurrence initialization, or report incompatibility. Rendering must work independently of verification evidence and results.
+> Source: Embedding Bloom declarations in mdBook, including diagrams that require page-level resources.
+
 ## Design decisions
 
 > **`D-flora-grammar-format`**: **Exchange kind grammars as Bloom-defined JSON**
@@ -49,3 +65,12 @@
 > Alternatives:
 > - A side table pairs placeholder rule names with separately encoded predicates. Authors or tooling would need to keep the two in sync.
 > Reconsider when: A new composition feature cannot be expressed unambiguously through a reserved symbol reference.
+
+> **`D-presentation-resources`**: **Separate declaration content from page resources and initialization**
+> Choice: Present declaration instances through a requested-format operation that returns a content fragment, keyed resource definitions, and optional per-occurrence initialization. The host assigns occurrence IDs, deduplicates equal resource definitions, rejects conflicts, orders dependencies, and assembles the page. The operation has no verification context.
+> Requirements: `R-declaration-presentation`
+> Rationale: Multiple diagrams can share a library while initializing distinct DOM roots. Host assembly can support Markdown and HTML targets without making every flora own the surrounding document or run verification.
+> Alternatives:
+> - Return a complete HTML document for each declaration. This does not compose into an existing chapter.
+> - Embed all styles and scripts in every fragment. This duplicates shared libraries and hides version conflicts and initialization ordering from the host.
+> Reconsider when: A supported target needs presentation resources that the fragment/resource/initialization split cannot express.

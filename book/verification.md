@@ -17,3 +17,36 @@ A criterion can have a Markdown translation suitable for an LLM prompt. A flora 
 ## Verifying blossoms
 
 Bloom checks each declaration’s criteria on that declaration’s unblossomed form. If its kind also supplies a blossom rule, Bloom applies the rule and follows the same process for each resulting declaration. For example, if A blossoms into B and C, and B blossoms into D, then A, B, C, and D all coexist in the graph. B has its own criteria even though it is both a product of A and the source of D. A failed criterion on A leaves B, C, and D with their own checks and results.
+
+## Evidence and checking
+
+> **`A-evidence-assessment`**: **Checks assess evidence against the current declaration and subjects**
+> Property: Evidence files identify the declaration and criterion they support, the subjects they cite, and the reasoning or observations offered as support. Bloom checks their applicability to the current declaration and subjects before relying on them. Missing, invalid, stale, or inconclusive evidence cannot establish satisfaction. Evidence authoring and checking are separate operations.
+> Authority: `R-verification-workflow`
+> - Criterion `unsupported-claim` [test]: Supply evidence that repeats a requirement without supporting subjects, then evidence that cites an unrelated function. Neither establishes the requirement.
+> - Criterion `changed-subject` [test]: Establish a persistence requirement using a save function and a restart test. Remove the storage write while retaining the old evidence. Check again and report the obligation as unestablished or violated, never satisfied from the old result alone.
+> - Criterion `changed-declaration` [test]: Strengthen a requirement from storing settings to retaining them after restart. Preserve evidence that only shows in-memory storage. Check that the strengthened claim requires new support.
+> - Criterion `author-check-separation` [test]: Author candidate evidence for an unimplemented requirement. Verify that authoring does not mark the criterion satisfied and that a subsequent check still fails.
+> - Criterion `scope` [test]: Supply valid evidence for one of two criteria on a declaration. Establish only that criterion; do not report the whole declaration or program as satisfied.
+
+A declaration’s criteria turn its meaning into questions the verifier can assess. A concrete Rust field can be checked directly against its implementation. An intent may need an explanation identifying the relevant fields and why their representation meets the stated purpose. A requirement can draw on several artifacts or declarations.
+
+Evidence files carry that explanation and its supporting references. They are project files that authors can inspect, edit, and version alongside source. Their representation is the trust-but-verify evidence representation used by Bloom; the CLI reports the paths it reads or writes rather than making the tutorial depend on a fixed filename layout.
+
+`bloom evidence author --all` asks the evidence author to prepare candidates for eligible criteria. It can report that it lacks sufficient support. Its output is reviewable evidence, not a successful verification result. `bloom check` assesses the project using the current declarations, artifacts, and evidence. It does not author or repair evidence as a side effect.
+
+Each criterion returns one of the [component assessments](component.md#wit-draft):
+
+| Assessment | Meaning |
+| --- | --- |
+| Satisfied | The check establishes this criterion for the subjects and evidence it assessed. |
+| Unsatisfied | The check identifies a violation of the criterion. |
+| Inconclusive | The available evidence or checking process cannot establish whether the criterion holds. |
+
+A program check succeeds only when all applicable criteria are satisfied and discovery, parsing, linking, and checking complete without error. An incomplete check is not a pass. A program with no declarations reports that it checked zero declarations; it supplies no evidence about artifacts it did not constrain.
+
+### Revisiting evidence after a change
+
+Evidence belongs to a particular obligation and supporting subjects. A change to either can require reassessment. A cached assessment is reusable only when the declaration, criterion implementation, supporting subjects, and evidence inputs on which it depends remain applicable. If Bloom cannot establish that applicability, it checks again or reports the obligation as unestablished.
+
+Checking an explanation is different from proving every property of the implementation. The [introductory walkthrough](program.md#how-bloom-declarations-are-verified) deliberately leaves representation choices open. Report the criteria actually checked, their subjects, and remaining gaps rather than treating a passing declaration as a claim about unspecified behavior.

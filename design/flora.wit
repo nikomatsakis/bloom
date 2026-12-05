@@ -4,6 +4,7 @@ package bloom:flora;
 /// Bloom declarations and the values exchanged when analyzing or checking them.
 interface declarations {
     use verification.{check-context};
+    use presentation.{request, rendered, render-error};
 
     /// A kind or tag identified by its declaring flora and its local name.
     record qualified-name {
@@ -25,6 +26,9 @@ interface declarations {
         /// Return owned declarations. A flora can construct them directly
         /// without source text or a parse. Bloom also retains the original.
         blossom: func() -> result<list<declaration>, string>;
+        /// Render this instance without checking or authoring evidence.
+        /// The response format must match the requested format.
+        present: func(options: request) -> result<rendered, render-error>;
         /// Assess the criterion identified by a key from `analyze`. The host
         /// lends its validation context for this call. Enclosing declarations
         /// supply implementation outlines in outermost-to-innermost order.
@@ -85,6 +89,57 @@ interface declarations {
         satisfied(string),
         unsatisfied(string),
         inconclusive(string),
+    }
+}
+
+/// Declaration fragments and resources for assembly by the presentation host.
+interface presentation {
+    enum format {
+        markdown,
+        html,
+    }
+
+    record request {
+        output: format,
+        /// HTML-safe ID unique to this occurrence on the page.
+        instance-id: string,
+    }
+
+    variant content {
+        markdown(string),
+        html(string),
+    }
+
+    enum resource-kind {
+        stylesheet,
+        script,
+    }
+
+    variant resource-source {
+        inline(string),
+        url(string),
+    }
+
+    record page-resource {
+        /// Logical identity shared across flora; not qualified by version.
+        key: string,
+        version: string,
+        kind: resource-kind,
+        source: resource-source,
+        /// Keys of resources that must be ready before this resource.
+        requires: list<string>,
+    }
+
+    record rendered {
+        body: content,
+        resources: list<page-resource>,
+        /// Async function body, invoked once with this occurrence's DOM `root`.
+        initialize: option<string>,
+    }
+
+    variant render-error {
+        unsupported-format(format),
+        failed(string),
     }
 }
 
@@ -150,6 +205,7 @@ world verification-host {
 world flora {
     include verification-host;
     import syntax;
+    export presentation;
     export declarations;
     export vocabulary;
 }

@@ -21,7 +21,7 @@ anchorbook check --config anchorbook.toml
 mdbook build
 ```
 
-Open `target/anchorbook/index.html` to read the rendered book. The structural check and render exercise the Book. The examples describe the planned Bloom verifier.
+Open `target/anchorbook/index.html` to read the rendered book. The structural check and render exercise the Book. Design chapters and tutorials describe the goal system in the present tense. The roadmap records what is implemented, remaining work, and verification evidence; a successful Book build does not establish that the described Bloom behavior is implemented.
 
 ## Publishing the book
 

@@ -9,7 +9,7 @@ output = "target/anchorbook"
 mdbook = "book.toml"
 
 [book.sections]
-design = "character.md"
+design = { path = "program.md", scope = "part" }
 authority = "requirements.md"
 implementation-roadmaps = "roadmap.md"
 project-guidance = "working-on-bloom.md"

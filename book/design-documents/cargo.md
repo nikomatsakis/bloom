@@ -1,0 +1,19 @@
+# Building flora in a Cargo workspace
+
+The starting point was a Rust project using Bloom for its specification. Its authors should be able to run ordinary native builds and tests and ask Bloom to compile WebAssembly flora when they need them. They should also be able to edit their own `my-flora` workspace member and immediately build that version. Putting flora in the application's dev-dependencies leaves the intended build target and timing unclear. `Bloom.toml` gives the project a place to select its flora and source directories explicitly.
+
+We expect one root `Bloom.toml` to be common. A crate or another directory can also have its own selection. If a parent scan reaches `game/combat.md` under `game/Bloom.toml`, stopping the scan there could miss the file. Reading it separately for both manifests could assign it two vocabularies. Discovery continues through the directory and reads the file once with the nearest enclosing manifest. A nested manifest can opt into an outer Cargo workspace dependency using `workspace = true`. Skipping `target/` keeps generated files out of discovery, and following `.gitignore` respects the author’s exclusions.
+
+We considered one generated workspace per manifest, with special names for the root or a directory named `Bloom.toml` at each leaf. A single mirror preserves the relative layout of packages. If `game/Bloom.toml` refers to `../my-flora`, copying that path unchanged into the shadow manifest reaches the shadow of `my-flora`. A directory named by a flora path must contain a real Cargo package inside the workspace root and pass the discovery exclusions. A directory with just a Bloom manifest can have a synthetic identity. The empty `lib.rs` in each shadow is enough to represent a package during resolution.
+
+The decisive case is a local flora whose real `Cargo.toml` inherits workspace settings. A wrapper that builds the local implementation in a different workspace exposes that synthetic workspace to the author. The mirror instead answers which package each dependency selects, before compilation. Bloom then builds a local selection at its authored manifest in the outer workspace. It builds a registry selection in the mirror. The [build example](../configuration-and-build.md#resolving-and-building-the-components) gives the two commands and shows how Bloom locates the artifact.
+
+Pinning only the directly selected flora versions would leave their transitive versions unspecified. Saving the mirror’s complete `Cargo.lock` as `Bloom.lock` makes the generated directory disposable. A clean build seeds the mirror from the saved file, and a successful build synchronizes it. The authored workspace keeps its own lockfile for compiling local code.
+
+Building the flora is only one part of using Bloom. The same executable should render declarations via `bloom mdbook`, serve agents via `bloom mcp`, and support the evidence workflow through `bloom evidence status` and `bloom evidence author --all`. The agent setup should be discoverable at the point of use: `bloom mcp --help` supplies installation JSON, and `bloom skill` supplies agent instructions.
+
+## Resulting records
+
+- Requirements — [R-project-sources](../requirements.md#R-project-sources), [R-flora-build](../requirements.md#R-flora-build), [R-bloom-entry-points](../requirements.md#R-bloom-entry-points).
+- Decisions — none recorded separately for this discussion.
+- Anchors — [A-project-configuration](../configuration-and-build.md#A-project-configuration), [A-project-sources](../configuration-and-build.md#A-project-sources), [A-local-flora-paths](../configuration-and-build.md#A-local-flora-paths), [A-flora-mirror](../configuration-and-build.md#A-flora-mirror), [A-flora-build](../configuration-and-build.md#A-flora-build), [A-flora-lock](../configuration-and-build.md#A-flora-lock), [A-bloom-entry-points](../cli.md#A-bloom-entry-points).

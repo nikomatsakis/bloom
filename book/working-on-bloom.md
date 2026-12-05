@@ -1,6 +1,16 @@
 # Working on Bloom
 
-Read [Specifying a character](character.md) for the design and its open questions. The project phase and section roles live in `anchorbook.toml`. The Markdown files under `book/` are the editable sources. The root `book.toml` configures mdBook.
+Start with [What is a Bloom program?](program.md) for the core design and [Specifying Rust declarations](character.md) for the worked example. The project phase and section roles live in `anchorbook.toml`. The Markdown files under `book/` are the editable sources. The root `book.toml` configures mdBook.
+
+## Keeping design documents
+
+The Design documents section of the book preserves the reasoning behind Bloom’s requirements, decisions, and anchors. When picking up a design topic, read its document alongside the records it lists. For example, the [Character discussion](design-documents/character.md) explains how the placement of one intent changes the work we ask a model to do.
+
+As a discussion develops, update its document or add a chapter to that section. Preserve the motivating question, concrete examples and expected outcomes, alternatives considered, reasons for the choices, and questions still open. Include enough detail for someone who missed the discussion to follow the reasoning. Link to worked examples when their full text already lives in the book.
+
+End each document with **Resulting records**, listing the requirements, decisions, and anchors by identifier with links to their definitions. Say when a category has no records yet. When a choice changes, update the governing records and the document together, explaining which example or constraint led to the change. An exploratory idea can stay in the notes until the project adopts it.
+
+## Checking the book
 
 From the repository root, install the Book tools and run the checks:
 

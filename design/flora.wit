@@ -1,0 +1,155 @@
+/// Review draft of the Bloom flora component interface.
+package bloom:flora;
+
+/// Bloom declarations and the values exchanged when analyzing or checking them.
+interface declarations {
+    use verification.{check-context};
+
+    /// A varietal or tag identified by its declaring flora and its local name.
+    record qualified-name {
+        flora: string,
+        name: string,
+    }
+
+    /// One instance of a varietal. Bloom owns the handle returned by
+    /// `instantiate` or `blossom` and calls the instance methods on that handle.
+    resource declaration {
+        /// The kind of declaration, such as `rust.struct`.
+        varietal: func() -> qualified-name;
+        /// The optional name given to this declaration, such as `Character`.
+        /// An anonymous flowchart returns `none`, even inside a named function.
+        name: func() -> option<string>;
+
+        /// Derive this declaration's outgoing links and criteria.
+        analyze: func() -> result<analysis, string>;
+        /// Return owned declarations. A flora can construct them directly
+        /// without source text or a parse. Bloom also retains the original.
+        blossom: func() -> result<list<declaration>, string>;
+        /// Assess the criterion identified by a key from `analyze`. The host
+        /// lends its validation context for this call. Enclosing declarations
+        /// supply implementation outlines in outermost-to-innermost order.
+        /// An empty list means no enclosing declaration supplied an outline.
+        check: func(criterion-key: string, outlines: list<outline-id>, context: borrow<check-context>) -> result<assessment, string>;
+    }
+
+    /// How trust-but-verify identifies an outline item within its kind.
+    variant outline-label {
+        /// The parts of the item's name, in order.
+        named(list<string>),
+        /// The identity hash of an anonymous item.
+        hash(string),
+    }
+
+    /// One step from a parent outline item to a child.
+    record selector-step {
+        /// A language-defined kind, such as `fn` in a Rust outline.
+        kind: string,
+        label: outline-label,
+        /// One-based occurrence when siblings share the same kind and label.
+        ordinal: option<u64>,
+    }
+
+    /// The address of an implementation item that a verifier can inspect.
+    record outline-id {
+        /// File whose outline contains the item.
+        path: string,
+        /// From root to leaf. An empty selector identifies the file root.
+        selector: list<selector-step>,
+    }
+
+    /// Returned in `analysis.links`. Bloom resolves the target and adds a
+    /// labeled trust-but-verify edge originating at the analyzed declaration.
+    record link {
+        /// Relationship expressed by this edge.
+        label: string,
+        /// Reference to the declaration at the other end of the edge.
+        target: string,
+    }
+
+    /// One property the varietal can check for this declaration.
+    record criterion {
+        /// Identifies the property when Bloom calls `check` on this declaration.
+        key: string,
+        /// Optional rendering for a reader or for use as a model prompt.
+        markdown: option<string>,
+    }
+
+    /// The links and criteria the varietal derives from one declaration.
+    record analysis {
+        links: list<link>,
+        criteria: list<criterion>,
+    }
+
+    /// The outcome of checking a criterion. Each case carries an explanation.
+    variant assessment {
+        satisfied(string),
+        unsatisfied(string),
+        inconclusive(string),
+    }
+}
+
+/// Host access to the selected declaration's parse snapshot.
+interface syntax {
+    /// An immutable snapshot for one declaration, whether freshly parsed or cached.
+    resource parse {
+        /// Return Bloom's JSON snapshot, including the source and its syntax tree.
+        tree-json: func() -> string;
+    }
+}
+
+/// Host capabilities available during verification.
+interface verification {
+    /// Host-owned handle to the trust-but-verify validation context for this check.
+    /// Its operations are still under design.
+    resource check-context;
+}
+
+/// The tags and varietals a flora makes available to Bloom.
+interface vocabulary {
+    use declarations.{qualified-name, declaration};
+    use syntax.{parse};
+
+    /// A name declared by this flora for use in paragraph-list predicates.
+    record tag {
+        name: string,
+    }
+
+    /// A kind of declaration with a grammar and operations on its instances.
+    resource varietal {
+        /// The varietal's local name within this flora, such as `struct`.
+        name: func() -> string;
+        /// Tags that make this varietal eligible in matching paragraph lists.
+        tags: func() -> list<qualified-name>;
+        /// Bloom's grammar.json dialect. Item lists appear inline as SYMBOL names.
+        grammar-json: func() -> string;
+        /// Whether this varietal supplies a blossom rule.
+        can-blossom: func() -> bool;
+
+        /// Receive an owned handle to this declaration’s selected parse.
+        /// The instance may retain it or extract the data it needs.
+        instantiate: func(input: parse) -> result<declaration, string>;
+    }
+
+    /// The flora's name, the tags it declares, and handles to its varietals.
+    record flora-description {
+        name: string,
+        declared-tags: list<tag>,
+        varietals: list<varietal>,
+    }
+
+    /// Discover the vocabulary exported by this component.
+    describe: func() -> flora-description;
+}
+
+/// Host interfaces available to a flora during verification.
+world verification-host {
+    import verification;
+}
+
+/// The component contract implemented by every Bloom flora.
+world flora {
+    include verification-host;
+    import syntax;
+    export declarations;
+    export vocabulary;
+}

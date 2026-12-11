@@ -3,11 +3,11 @@
 The Rust flora starts with Rust's top-level grammar for declarations. At most positions within a declaration, the author can substitute an *intention expression*: natural language enclosed in matching runs of two or more single quotes (`''foo''` or `'''foo'''`). The grammar position determines what the expression describes.
 
 > **`A-rust-declaration-grammar`**: **Rust declarations admit intention expressions at most grammar positions**
-> Property: The Rust flora takes Rust's top-level declaration grammar as its base and admits intention expressions at most positions within it. A function body places `paragraphs[#code]` between literal braces, where `#code` refers to the tag declared by the core flora.
+> Property: The Rust flora takes Rust's top-level declaration grammar as its base and admits intention expressions at most positions within it. A function body places `paragraphs[#code]` between literal braces, where `#code` refers to the context declared by the core flora.
 > Authority: `R-rust-declaration-intent`
 > - Criterion `declarations` [test]: Parse a Rust struct with concrete named fields and a function signature with concrete parameter and return types and an intention body. Check that the declaration kinds, names, fields, parameters, and return type are preserved.
 > - Criterion `intention-positions` [test]: Parse the `Character` example below with each supported delimiter form. Check that the parser recognizes one intention as the type of `attributes` and the other as a whole field entry. The concrete `name` field retains its type.
-> - Criterion `function-body` [test]: For the same function signature, accept a body containing only intent and one mixing intent with an item whose kind references the core `#code` tag. Reject an item whose kind lacks that tag.
+> - Criterion `function-body` [test]: For the same function signature, accept a body containing only intent and one mixing intent with an item whose kind references the core `#code` context. Reject an item whose kind does not support that context.
 
 For example, a function can specify its Rust signature and describe its behavior with an intent on the next line.
 

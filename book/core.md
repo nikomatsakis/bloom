@@ -1,6 +1,6 @@
-# Core requirements
+# Core vocabulary
 
-Every Bloom project includes the core flora. It supplies the `spec-requirement` kind, written `req`, and the `code` tag used by cross-flora item lists. A requirement gives prose a name and a verification obligation.
+Every Bloom project includes the core flora. Its vocabulary includes `flora`, `declaration-kind`, shared declaration contexts, and [grammar declarations](grammar.md), alongside `req`. It supplies the `spec-requirement` kind, written `req`, and the `code` context used by cross-flora item lists. A requirement gives prose a name and a verification obligation.
 
 > **`A-core-requirement`**: **A named requirement preserves its Markdown and exposes a satisfaction criterion**
 > Property: The core flora parses `req name intent` as a declaration of kind `core.spec-requirement`. The name identifies the requirement within Bloom’s declaration naming rules. The intent body is Markdown, preserved without its delimiters. The declaration exposes a `satisfaction` criterion that assesses the requirement against evidence and its cited project subjects. Writing the requirement alone does not satisfy it. A quoted intent without `req` is not a standalone requirement declaration.
@@ -45,3 +45,29 @@ A requirement is checked in its Bloom project. The claim can concern implementat
 For `config`, evidence could cite storage functions and a restart test. A requirement about consistency between two interface declarations could cite those declarations instead. Their existence alone does not prove the stated consistency. Ambiguous scope or insufficient evidence yields an inconclusive assessment, rather than treating an arbitrary nearby item as the subject.
 
 The core flora presents a requirement as its name and rendered Markdown. It uses no scripts or styles of its own. Evidence and verification status are separate views, described in [Verification](verification.md) and [Presenting declarations](presentation.md).
+
+## Specifying a flora
+
+The core flora supplies `flora`, `context`, and `declaration-kind` declaration kinds for specifying flora implementations. A flora body is a declaration list: context and kind declarations support its context, and the enclosing flora supplies its identity when constructing them. Authors can distribute that list through [named extension points](flora.md#extending-a-declaration-list).
+
+```text
+flora rust {
+    context function-body {
+        function: "The identity of the function being constrained";
+    }
+
+    declaration-kind struct {
+        req exported ''The flora exports a kind named struct.''
+    }
+
+    …rust-declarations…
+}
+```
+
+A context declaration describes the values available to declarations admitted in that context. A kind declaration describes the syntax and behavior required of a kind. Their bodies permit requirements that can later be supplemented with more precise declarations.
+
+> **`A-core-flora-specification`**: **Core declarations specify flora, contexts, and kinds**
+> Property: The core flora supplies `flora`, `context`, and `declaration-kind` declaration kinds. Contexts and kinds nested in a flora are buds of that flora declaration. Their verification checks the corresponding implementation exports and stated obligations; writing a specification alone does not establish conformance.
+> Authority: `R-flora-vocabulary`; `R-cross-flora-contexts`
+> - Criterion `vocabulary` [test]: With only the core flora, parse a flora containing a context with an option description and a kind containing a requirement. Preserve their names, descriptions, parent identities, and nested requirement.
+> - Criterion `exports` [test]: Compare a specification with implementations that provide and omit the named context or kind. Report the missing exports as unsatisfied obligations; the presence of the specification alone never satisfies them.

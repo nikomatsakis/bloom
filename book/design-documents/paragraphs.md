@@ -12,7 +12,7 @@ The [boundary examples](../parsing.md#examples-of-declaration-boundaries) preser
 
 Trying to make the outer scanner understand every language’s strings led to trouble with `'a` lifetimes, character literals such as `'{'`, and languages with single-quoted strings. Bloom settled on a shared [table of opaque forms](../parsing.md#finding-declaration-paragraphs), including intent delimited by two or more apostrophes. `//` shields braces and quotes through end of line. Inside a literal the same characters belong to the literal.
 
-The first item-list design owned the braces. The class example suggested a better division of work. The enclosing grammar supplies `{` and `}`, `[` and `]`, or just `:`. `paragraphs[P]` reads the interior. A comment after the opener is fine. The first content line after the newline establishes the baseline, and the enclosing grammar gets its closer or the next dedented line back. The [item-list design](../flora.md#item-lists) gives the detailed rules. These spellings emerged from working through the examples. The examples are a way to evaluate later simplifications.
+The first item-list design owned the braces. The class example suggested a better division of work. The enclosing grammar supplies `{` and `}`, `[` and `]`, or just `:`. `paragraphs[#context]` reads the interior. A comment after the opener is fine. The first content line after the newline establishes the baseline, and the enclosing grammar gets its closer or the next dedented line back. The [item-list design](../flora.md#item-lists) gives the detailed rules. These spellings emerged from working through the examples. The examples are a way to evaluate later simplifications.
 
 ## Declarations beside Rust code
 

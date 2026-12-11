@@ -86,11 +86,86 @@ fn load_configuration() -> Configuration {
 
 ## How Bloom declarations are verified
 
-Bloom provides a CLI tool called `bloom`. Run `bloom check` from your project to check its declarations. Bloom reads the sources configured in `Bloom.toml`, asks each declaration’s kind for its criteria, and assesses whether those criteria hold.
+Bloom provides a CLI tool called `bloom`. When you run `bloom check`, it checks the **criteria** introduced by each declaration. The declaration’s **kind** determines what those criteria are.
 
-The declaration describes the expectation; **evidence** explains why the artifact satisfies it. Bloom uses trust-but-verify to check those explanations against the declarations and the artifacts they cite. Evidence files live with the project so an author can review them and check them again as the system changes. Writing an explanation is not enough: it must withstand the check.
+### Requirements
 
-For `Configuration`, the Rust flora identifies the corresponding struct, checks concrete fields such as `telemetry: bool`, and assesses whether the remaining fields satisfy the prose descriptions. The [Rust verification walkthrough](verifying-character.md) explains correspondence and field assignment. For the `config` requirement, evidence identifies the storage code and tests that demonstrate that configuration is retained.
+```text
+req config ''The program must store the user's configuration.''
+```
+
+A `req` declaration introduces a criterion that its stated requirement holds. Here, Bloom must establish that the program stores the user's configuration. The requirement supplies the claim; writing that claim does not establish it.
+
+### Rust structs
+
+Here is the `Configuration` declaration again, with its explanatory comments omitted:
+
+```text
+pub struct Configuration {
+    telemetry: bool,
+    account_ids: ''map from directory paths to AWS account IDs'',
+    ''list of pending tasks''
+}
+```
+
+The Rust struct kind first requires a corresponding Rust struct. To identify it, tag the implementation with a comment containing the path to the Bloom declaration. If this declaration is in `spec/configuration.bloom`, an implementation could begin:
+
+```rust,ignore
+// :::{link} spec/configuration.bloom:Configuration
+// :::
+pub struct Configuration {
+    telemetry: bool,
+    account_ids: std::collections::BTreeMap<std::path::PathBuf, AwsAccountId>,
+    pending_tasks: Vec<Task>,
+}
+```
+
+The comment references the declaration named `Configuration` in `spec/configuration.bloom`, relative to the workspace root. The colon separates the file path from the declaration path. This link associates the Rust item with that declaration; it does not assert that the item satisfies it. Bloom requires exactly one corresponding struct. [References and links](references.md) covers link options and bodies, escaping, and references to blossoms.
+
+Once Bloom has found the struct, the declaration introduces further criteria:
+
+- The struct has the specified name and visibility.
+- It has a field named `telemetry` with type `bool`.
+- Its `account_ids` field represents a map from directory paths to AWS account IDs.
+- Its remaining fields provide the list of pending tasks. Every implementation field must be accounted for unless the declaration explicitly allows extras with `..`.
+
+The concrete field can be checked directly. The prose descriptions require assessing what the implementation types and fields mean: the names `AwsAccountId` and `Task` alone are not sufficient evidence. The [Rust verification walkthrough](verifying-character.md) goes into correspondence and field assignment.
+
+### Rust functions
+
+```text
+fn load_configuration() -> Configuration {
+  ''Load and return the configuration from the user's home directory
+    if present. Otherwise, look in /etc. If neither location has a
+    configuration file, return Configuration::default().''
+}
+```
+
+The function kind requires a corresponding Rust function with the specified signature. Its body adds criteria about that function’s behavior. In this example, the intent requires the home-directory configuration to take precedence, `/etc` to be tried next, and `Configuration::default()` to be returned when neither location has a configuration file. Matching the signature alone does not satisfy the declaration.
+
+### Flowcharts
+
+The body can instead contain the flowchart declaration shown earlier:
+
+```text
+fn load_configuration() -> Configuration {
+  flowchart {
+    home{"Configuration file in the user's home directory?"}
+    home -->|Yes| user_config["Load and return the user's configuration"]
+    home -->|No| system{"Configuration file in /etc?"}
+    system -->|Yes| system_config["Load and return the system configuration"]
+    system -->|No| defaults["Return Configuration::default()"]
+  }
+}
+```
+
+The outer declaration still requires the Rust function and its signature. The nested declaration has a different kind: the Mermaid flora’s `flowchart`. It introduces criteria requiring the function’s behavior to follow the depicted decisions and paths. Bloom supplies the enclosing function as context, so this diagram constrains `load_configuration` even though the diagram itself is unnamed.
+
+### Establishing a criterion
+
+The kind defines both the question and how to check it. Some questions, such as whether a field has type `bool`, admit direct checks. Others need **evidence** explaining how the implementation meets the stated intent, supported by references to code, tests, or other declarations.
+
+Bloom uses trust-but-verify to assess that evidence against the declaration and its subjects. Evidence files live with the project so authors can review them and check them again as the system changes. A declaration is satisfied only when its criteria hold; neither writing it nor writing an explanation is enough.
 
 ### Start with one requirement
 
@@ -140,7 +215,7 @@ fn bloom_specification() {
 }
 ```
 
-Now `cargo test --test bloom` checks the specification as part of the test suite. `bloom-test` is a small launcher: it locates a compatible `bloom` executable or installs the version it requires, then runs the check. A failed check fails the test and shows the diagnostics. The [CLI chapter](cli.md#checking-from-a-rust-test) defines tool installation and failure handling.
+Now `cargo test --test bloom` checks the specification as part of the test suite. `bloom-test` is a small launcher: it locates a compatible `bloom` executable or installs the version it requires, then runs the check. A failed check fails the test and shows the diagnostics. The [Rust testing chapter](integrations/rust-testing.md) defines tool installation and failure handling.
 
 ## Where to go next
 

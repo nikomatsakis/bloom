@@ -12,19 +12,20 @@ The Book defines that system in the present tense. This roadmap records the impl
 
 **Identifier:** `bloom-sources`
 
-**Outcome:** A project can select flora and discover declarations in Bloom files, Markdown, and Rust comments, preserving their kinds, names, bodies, and source locations.
+**Outcome:** A project can select flora and discover declarations in Bloom files, Markdown, and Rust comments, preserving their kinds, names, bodies, and source locations, resolving authored declaration references and validating fenced incoming links through their target instances.
 
 **Status:** Proposed
 
-**Dependencies:** Agree on an implementation scope and Rust workspace layout. Reconcile the parse snapshot schema, component ownership, and grammar composition boundary described in the design discussions.
+**Dependencies:** Agree on an implementation scope and Rust workspace layout. Reconcile the parse snapshot schema, component ownership, and grammar composition boundary described in the design discussions. Finalize NodeId encoding and host source-inspection operations required by link validation.
 
-**Design basis:** [Parsing](parsing.md), [Core requirements](core.md), [Kinds and flora](flora.md), [Configuration and build](configuration-and-build.md), and [Component interface](component.md).
+**Design basis:** [References and links](references.md), [Parsing](parsing.md), [Core requirements](core.md), [Kinds and flora](flora.md), [Configuration and build](configuration-and-build.md), and [Component interface](component.md).
 
 **Tasks**
 
 - [ ] Implement configuration, registry/local flora builds, and lockfile synchronization.
 - [ ] Read `.bloom`, `.md`, and `.rs` sources with nearest-manifest ownership and exclusions.
 - [ ] Implement paragraph grouping, selectors, Rust comment extraction, and source mapping.
+- [ ] Resolve workspace-relative references with escapes and extract incoming links from owning outline nodes. Preserve NodeIds, options, and bodies, and invoke target-instance validation without requiring criteria to pass. Exercise both fence forms and enclosing Markdown ownership.
 - [ ] Instantiate named core requirements and representative Rust declarations through the component interface.
 
 ### Completion criteria
@@ -33,15 +34,22 @@ The Book defines that system in the present tense. This roadmap records the impl
 
 Equivalent declarations in all supported source forms have the same meanings, with the expected manifest ownership and source diagnostics.
 
-- **Anchor coverage:** [A-project-configuration](configuration-and-build.md#A-project-configuration) · `manifest`, `discovery-schema`, `flora-requirements`, `workspace-flora` — Full; [A-project-sources](configuration-and-build.md#A-project-sources) · `discovery`, `source-forms`, `nested-ownership`, `excluded-files` — Full; [A-declaration-paragraph](parsing.md#A-declaration-paragraph) · `extent`, `indented-continuation`, `balance`, `comment-extent`, `literal-extent`, `unique-reading`, `unqualified-section` — Full; [A-standalone-declarations](parsing.md#A-standalone-declarations) · `mixed-declarations`, `comments`, `rust-attribute` — Full; [A-markdown-declarations](parsing.md#A-markdown-declarations) · `selector-scope`, `sequence`, `nested-directive`, `surrounding-prose` — Full; [A-rust-comment-declarations](parsing.md#A-rust-comment-declarations) · `comment-forms`, `body-preservation`, `lexical-scope`, `section-boundary`, `source-location` — Full; [A-core-requirement](core.md#A-core-requirement) · `named-body`, `markdown-extent`, `declaration-boundary` — Full.
+- **Anchor coverage:** [A-project-configuration](configuration-and-build.md#A-project-configuration) · `manifest`, `discovery-schema`, `flora-requirements`, `workspace-flora` — Full; [A-project-sources](configuration-and-build.md#A-project-sources) · `discovery`, `source-forms`, `nested-ownership`, `excluded-files` — Full; [A-declaration-paragraph](parsing.md#A-declaration-paragraph) · `extent`, `indented-continuation`, `balance`, `comment-extent`, `literal-extent`, `unique-reading`, `unqualified-section` — Full; [A-standalone-declarations](parsing.md#A-standalone-declarations) · `mixed-declarations`, `comments`, `rust-attribute` — Full; [A-markdown-declarations](parsing.md#A-markdown-declarations) · `selector-scope`, `sequence`, `nested-directive`, `fence-forms`, `surrounding-prose` — Full; [A-rust-comment-declarations](parsing.md#A-rust-comment-declarations) · `comment-forms`, `body-preservation`, `lexical-scope`, `section-boundary`, `source-location` — Full; [A-core-requirement](core.md#A-core-requirement) · `named-body`, `markdown-extent`, `declaration-boundary` — Full.
 - **Evidence:** Pending. No parser or source-discovery results recorded.
 
 #### Flora selection and instantiation {#bloom-sources-flora}
 
 Selected local and registry flora build reproducibly and provide the vocabulary needed to instantiate authored declarations.
 
-- **Anchor coverage:** [A-local-flora-paths](configuration-and-build.md#A-local-flora-paths) · `path-base`, `invalid-path` — Full; [A-flora-mirror](configuration-and-build.md#A-flora-mirror) · `generated-workspace`, `dependency-copy` — Full; [A-flora-build](configuration-and-build.md#A-flora-build) · `resolution`, `component-per-flora`, `independent-build` — Full; [A-flora-lock](configuration-and-build.md#A-flora-lock) · `first-build`, `restore`, `resynchronize` — Full; [A-declaration-kind](flora.md#A-declaration-kind) · `membership`, `optional-name` — Full; [A-flora-kinds](flora.md#A-flora-kinds) · `core-flora`, `grammar`, `tag-references`, `links-and-criteria` — Full; [A-flora-grammar-dialect](flora.md#A-flora-grammar-dialect) · `composition`, `symbol-scope`, `invalid-reference` — Full; [A-flora-component](component.md#A-flora-component) · `discovery`, `parsed-instance` — Full.
+- **Anchor coverage:** [A-local-flora-paths](configuration-and-build.md#A-local-flora-paths) · `path-base`, `invalid-path` — Full; [A-flora-mirror](configuration-and-build.md#A-flora-mirror) · `generated-workspace`, `dependency-copy` — Full; [A-flora-build](configuration-and-build.md#A-flora-build) · `resolution`, `component-per-flora`, `independent-build` — Full; [A-flora-lock](configuration-and-build.md#A-flora-lock) · `first-build`, `restore`, `resynchronize` — Full; [A-declaration-kind](flora.md#A-declaration-kind) · `membership`, `optional-name` — Full; [A-flora-kinds](flora.md#A-flora-kinds) · `core-flora`, `grammar`, `tag-references`, `incoming-links`, `links-and-criteria` — Full; [A-flora-grammar-dialect](flora.md#A-flora-grammar-dialect) · `composition`, `symbol-scope`, `invalid-reference` — Full; [A-flora-component](component.md#A-flora-component) · `discovery`, `parsed-instance` — Full.
 - **Evidence:** Pending. No build, component, or grammar-composition results recorded.
+
+#### References and source links {#bloom-sources-links}
+
+Authored declaration references resolve independently of the referring file, and source links retain their owning outline nodes, options, and bodies.
+
+- **Anchor coverage:** [A-declaration-reference](references.md#A-declaration-reference) · `workspace-path`, `escaping`, `invalid-target` — Partial: authored root references; blossom suffix resolution belongs to later blossoming work; [A-flora-component](component.md#A-flora-component) · `validate-link` — Full; [A-incoming-links](references.md#A-incoming-links) · `comment-owner`, `markdown-owner`, `fenced-content`, `literal-body`, `link-validation` — Full.
+- **Evidence:** Pending. No reference resolver or comment-link extraction results recorded.
 
 ## Milestone 2. Check obligations with reviewable evidence {#bloom-evidence}
 
@@ -57,10 +65,11 @@ Selected local and registry flora build reproducibly and provide the vocabulary 
 
 **Tasks**
 
-- [ ] Map declarations, relationships, and criteria into the verification graph.
+- [ ] Map distinct declaration and outline nodes, relationships, and criteria into the verification graph. Pass resolved incoming links to declaration checks.
 - [ ] Implement evidence status and explicit candidate authoring with reviewable project files.
 - [ ] Implement `bloom check`, current-subject assessment, and non-success diagnostics.
 - [ ] Demonstrate a passing persistence requirement, then remove its storage write and detect the failure.
+- [ ] Resolve comment-tagged Rust structs to their Bloom declaration paths, including missing and ambiguous correspondence.
 - [ ] Demonstrate alternative representations and explicit field coverage for the Rust example.
 
 ### Completion criteria
@@ -69,7 +78,7 @@ Selected local and registry flora build reproducibly and provide the vocabulary 
 
 The introductory command sequence works end to end and cannot pass solely because a declaration or candidate evidence exists.
 
-- **Anchor coverage:** [A-declaration-obligations](program.md#A-declaration-obligations) · `requirement-evidence`, `failed-obligation` — Full; [A-specification-latitude](program.md#A-specification-latitude) · `alternative-representations`, `explicit-coverage` — Full; [A-evidence-assessment](verification.md#A-evidence-assessment) · `unsupported-claim`, `changed-subject`, `changed-declaration`, `author-check-separation`, `scope` — Full; [A-cli-check](cli.md#A-cli-check) · `clean-project`, `exit-status`, `project-root` — Full; [A-core-requirement](core.md#A-core-requirement) · `assessment` — Full; [A-bloom-entry-points](cli.md#A-bloom-entry-points) · `evidence` — Full; [A-declaration-graph](verification.md#A-declaration-graph) · `nodes`, `labeled-edges`, `criteria` — Full; [A-flora-component](component.md#A-flora-component) · `check-context`, `enclosing-outlines` — Full.
+- **Anchor coverage:** [A-rust-correspondence](verifying-character.md#A-rust-correspondence) · `tagged-struct`, `missing-or-ambiguous`, `tag-is-not-proof` — Full; [A-declaration-obligations](program.md#A-declaration-obligations) · `requirement-evidence`, `failed-obligation` — Full; [A-specification-latitude](program.md#A-specification-latitude) · `alternative-representations`, `explicit-coverage` — Full; [A-evidence-assessment](verification.md#A-evidence-assessment) · `unsupported-claim`, `changed-subject`, `changed-declaration`, `author-check-separation`, `scope` — Full; [A-cli-check](cli.md#A-cli-check) · `clean-project`, `exit-status`, `project-root` — Full; [A-core-requirement](core.md#A-core-requirement) · `assessment` — Full; [A-bloom-entry-points](cli.md#A-bloom-entry-points) · `evidence` — Full; [A-declaration-graph](verification.md#A-declaration-graph) · `nodes`, `labeled-edges`, `criteria` — Full; [A-declaration-graph](verification.md#A-declaration-graph) · `distinct-identities` — Partial: authored declaration and outline identities; source-free blossoms remain deferred; [A-flora-component](component.md#A-flora-component) · `check-context`, `enclosing-outlines`, `incoming-links` — Full; [A-incoming-links](references.md#A-incoming-links) · `verification-boundary` — Full.
 - **Evidence:** Pending. No evidence-authoring or verification results recorded.
 
 ## Milestone 3. Check from a Rust test {#bloom-test-integration}
@@ -82,7 +91,7 @@ The introductory command sequence works end to end and cannot pass solely becaus
 
 **Dependencies:** `bloom-evidence`. Choose the CLI release source, supported platforms, managed cache layout, and crate-to-CLI version mapping before implementing installation.
 
-**Design basis:** [Rust test adapter](cli.md#checking-from-a-rust-test) and [development workflow](program.md#A-development-workflow).
+**Design basis:** [Rust test adapter](integrations/rust-testing.md) and [development workflow](program.md#A-development-workflow).
 
 **Tasks**
 
@@ -97,7 +106,7 @@ The introductory command sequence works end to end and cannot pass solely becaus
 
 The same project and CLI version produce equivalent outcomes through the command line and Cargo tests, without authoring evidence during either check.
 
-- **Anchor coverage:** [A-development-workflow](program.md#A-development-workflow) · `equivalent-results`, `check-preserves-evidence` — Full; [A-rust-test-adapter](cli.md#A-rust-test-adapter) · `existing-tool`, `missing-tool`, `wrong-version`, `failures`, `concurrent-install`, `workspace-project` — Full.
+- **Anchor coverage:** [A-development-workflow](program.md#A-development-workflow) · `equivalent-results`, `check-preserves-evidence` — Full; [A-rust-test-adapter](integrations/rust-testing.md#A-rust-test-adapter) · `existing-tool`, `missing-tool`, `wrong-version`, `failures`, `concurrent-install`, `workspace-project` — Full.
 - **Evidence:** Pending. No adapter or installer results recorded.
 
 ## Milestone 4. Present declarations in a book {#bloom-presentation}
@@ -114,7 +123,7 @@ The same project and CLI version produce equivalent outcomes through the command
 
 **Tasks**
 
-- [ ] Implement the component `present` operation and Markdown/HTML results.
+- [ ] Implement the component `render` operation and Markdown/HTML results.
 - [ ] Implement resource validation, deduplication, ordering, and occurrence initialization.
 - [ ] Connect declaration expansion and final page assembly in the mdBook adapter.
 - [ ] Verify a mixed requirement/diagram chapter, including conflicts, rebuilds, and load failures.
@@ -130,4 +139,18 @@ The rendered book preserves surrounding prose and declaration content, loads sha
 
 ## Further work
 
-These milestones focus on the introductory author workflow. Full cross-flora item-list composition (`A-itemlist-context`), blossoming (`A-blossoming` and `A-declaration-graph` criterion `verify-every-form`), the breadth of Rust/Mermaid/WIT kind verification, and MCP/agent entry points remain to be scoped into later milestones. Their existing design obligations are retained. Parsing and presentation prototypes must not claim those areas complete from a representative example.
+Self-specification implementation must cover all criteria of `A-grammar-composition`, `A-markdown-grammar`, `A-anchorbook-records`, `A-declaration-lookup`, and `A-declaration-view`, plus SDK `lookup-views`. Before implementation, settle complete-index construction scheduling, the selected-parse schema for singular and distributed children, Tree-sitter feature spellings and external-scanner integration, Markdown-block recognition by the independent cover grammar for bare declarations, and the Anchorbook evidence adapter. Preserve anchor IDs and executable obligations in a one-anchor migration pilot; verify record discovery and rendered links before mass conversion. Current tools run Anchor Book directly, not the Bloom flora runtime. No implementation evidence is recorded for these new obligations.
+
+
+Core flora self-specification (`A-core-flora-specification`, all criteria) remains to be scoped. Define implementation correspondence, required versus optional context-option syntax, and the precise contexts for kind bodies before implementing it. Core grammar vocabulary and Anchorbook records now have dedicated design chapters; the remaining grammar feature spellings and evidence adapter still need implementation design.
+
+Named-list assembly and navigation are deferred until the parse representation supports distributed source spans and the contribution-cycle policy is settled. Cover all criteria of [A-list-contributions](flora.md#A-list-contributions), `A-markdown-declarations` criterion `list-contribution`, and `A-mdbook-presentation` criterion `list-navigation`. Reference implementation work must cover `A-declaration-reference` criteria `local-path` and `identifiers` and the revised escaping rules. These are design obligations with no implementation evidence yet.
+
+
+The [Rust flora SDK](integrations/rust-sdk.md) remains to be scoped into implementation work, separately from the Rust test adapter. Settle the proposed trait surface, shared handles, parse helpers, async dispatch, export helper, and host-service test fixtures, then assemble the documentation flora into a buildable example. Cover all criteria of `A-rust-sdk-vocabulary`, `A-rust-sdk-construction`, `A-rust-sdk-declaration`, `A-rust-sdk-inspection`, and `A-rust-sdk-presentation`, along with `A-rust-flora-sdk` criteria `component`, `typed-answer`, `revision`, `assessment-authority`, `finalization`, and `host-errors`. No SDK implementation or verification evidence is recorded.
+
+These milestones focus on the introductory author workflow. Full cross-flora item-list composition (`A-itemlist-context`, including `single-tag` selection of one context, rejection of boolean context expressions, and parent-supplied context values during child instantiation), blossoming (`A-blossoming` and `A-declaration-graph` criterion `verify-every-form`), the breadth of Rust/Mermaid/WIT kind verification, and MCP/agent entry points remain to be scoped into later milestones. Their existing design obligations are retained. Parsing and presentation prototypes must not claim those areas complete from a representative example.
+
+Blossoming work also includes stable child address components and collision detection (`A-blossoming` criteria `child-addresses` and `child-collision`), source-free identities (`A-declaration-graph` criterion `distinct-identities`), product handles (`A-flora-component` criterion `blossom-products`), and reference resolution after expansion (`A-declaration-reference` criterion `blossom-path`, plus `escaping` and `invalid-target` for child paths). This remains deferred because the initial author workflow does not require expansion. Before scoping that implementation, resolve the [open questions](design-documents/references.md#open-questions) about authored nesting, externally unaddressable products, and fixed-point identity. No passing evidence is recorded for these obligations.
+
+Explicit outline-region naming and a linked-region shorthand are outside Bloom’s scope and tracked in [habeas-codicem#77](https://github.com/nikomatsakis/habeas-codicem/issues/77). Existing Markdown outline containers suffice for the link milestone.

@@ -15,7 +15,7 @@ Bloom reads declarations from standalone `.bloom` files, Markdown sections, and 
 
 ## Finding declaration paragraphs
 
-Bloom’s outer grammar groups `()`, `[]`, and `{}` in matching, properly nested pairs. Blank lines inside a group or a multiline literal belong to that group or literal. Elsewhere, after one or more blank lines, compare the next nonblank line with the first line of the current paragraph. A more deeply indented line continues that paragraph. A line at the same or lesser indentation starts a new one. A Bloom directive and its closing `:::` also form a group. Blank lines in its body are handled within the directive. A `:::` line inside a multiline literal remains part of the literal. The original text, including indentation, is passed to the kind parser.
+Bloom’s outer grammar groups `()`, `[]`, and `{}` in matching, properly nested pairs. Blank lines inside a group or a multiline literal belong to that group or literal. Elsewhere, after one or more blank lines, compare the next nonblank line with the first line of the current paragraph. A more deeply indented line continues that paragraph. A line at the same or lesser indentation starts a new one. A Bloom directive and its matching closing fence also form a group. Blank lines in its body are handled within the directive. A `:::` line inside a multiline literal remains part of the literal. The original text, including indentation, is passed to the kind parser.
 
 ```text
 #[derive(Foo)]
@@ -77,7 +77,7 @@ fn foo() {
 }
 ```
 
-1. The first function contains one Mermaid flowchart. For this to work, the `flowchart` kind carries the core `#code` tag accepted by the Rust function body.
+1. The first function contains one Mermaid flowchart. For this to work, the `flowchart` kind supports the core `#code` context accepted by the Rust function body.
 2. `Bar` contains both comment lines and one method. The method contains the second flowchart. The blank line before `def` belongs to the class, while the blank line before the next `fn` separates declarations. The reference indentation is that of `class Bar:`. The method is deeper than the class header even though it lines up with the preceding comments.
 3. The final function contains one `unbalanced` item. Inside its braces, the first bare `:::` line opens a verbatim region. Bloom passes `foo --} bar` and `or [22,00) interval` through to the kind grammar. Brace matching resumes after the closing fence, with both the item and function braces still open.
 
@@ -108,14 +108,24 @@ struct Baz {}
 
 `Foo` and `Bar` rely on kind inference. Inside the directive, only the Rust flora’s kinds are candidates for `Baz`. The `///` lines document the declarations immediately following them.
 
+## Directive fences
+
+Bloom recognizes `{bloom}` and `{link}` directives with either three or more colons or three or more backticks at the start of a block line, after any source wrapper has been removed. The argument follows the closing brace on that line. A closing line uses the same character at least as many times as the opener, followed only by whitespace. A wrong-character line does not close the directive, and an unclosed directive is an error. Enclosing Markdown containers can use longer fences. Ordinary code fences remain literal; recognizing a Bloom directive does not scan other code examples for directives.
+
+The two fence forms give Bloom the same directive argument and body. This is a Bloom extraction rule: trust-but-verify’s Markdown outline provider recursively outlines colon bodies but treats backtick bodies as literal. Link source ownership skips the directive’s own block and any descendants, as defined in [References and links](references.md#source-ownership).
+
+Bloom declaration sections still cannot nest within one another. A link body is opaque to directive discovery and declaration parsing; its target interprets it. In item lists and standalone sources, the same fence forms apply to permitted Bloom declaration directives. The bare colon-fenced verbatim regions described above remain a separate grammar feature.
+
 ## Writing declarations in Markdown
 
 > **`A-markdown-declarations`**: **Authors can embed a declaration in Markdown and choose how precisely to select its grammar**
-> Property: A Bloom directive opens with `:::{bloom}` and closes with `:::`. Its optional selector follows the closing brace on the opening line. In Markdown, an unqualified opener enters Bloom paragraph mode. With either selector, the flora’s grammar reads the section body as a sequence and determines declaration boundaries. A `flora` selector admits that flora’s kinds. A `flora.kind` selector restricts the sequence to the named kind. Bloom directives cannot nest.
+> Property: A Bloom directive uses a colon or backtick fence as defined in [Directive fences](#directive-fences), with `{bloom}` on its opening line. Its optional selector follows the closing brace on the opening line. An optional `:in destination` follows the selector on that line and contributes the section to a named declaration list; it is a host directive option, not part of the selector or body. In Markdown, an unqualified opener enters Bloom paragraph mode. With either selector, the flora’s grammar reads the section body as a sequence and determines declaration boundaries. A `flora` selector admits that flora’s kinds. A `flora.kind` selector restricts the sequence to the named kind. Bloom declaration directives cannot nest within one another. This restriction does not prohibit a Bloom section inside an enclosing Markdown container.
 > Authority: `R-markdown-specification`
+> - Criterion `list-contribution` [test]: Read a selected section with `:in` under colon and backtick fences in Markdown, standalone Bloom sources, and Rust comments. Preserve the body and original locations, resolve its named list, and append its declarations only to that owner. Reject a missing destination or repeated `:in` option.
 > - Criterion `selector-scope` [test]: Read the same uniquely recognizable WIT declaration under `:::{bloom}`, `:::{bloom} wasm`, and `:::{bloom} wasm.wit`. All three yield the same named declaration of the Wasm flora’s `wit` kind. When two flora recognize the same input, selecting one flora restricts the candidates to its kinds. An explicit kind selector uses only that grammar.
 > - Criterion `sequence` [test]: Put `struct Foo { }` and `struct Bar { }` on adjacent lines. In Markdown with `:::{bloom}`, report extra input in the paragraph. With either `:::{bloom} rust` or `:::{bloom} rust.struct`, parse both declarations on adjacent lines. Insert a blank line and obtain both declarations in all three forms. Append a token that cannot start another declaration and report an error at that token.
 > - Criterion `nested-directive` [test]: In each permitted section form in Markdown and `.bloom` files, report an error at a nested Bloom directive opener. Accept two successive sections when the first closes before the second opens.
+> - Criterion `fence-forms` [test]: Read the same declarations using colon and backtick directives, including within a longer enclosing Markdown colon container. Obtain the same kinds, contents, and original source locations. Ignore apparent directives inside ordinary code examples and link bodies. Reject a missing closer or a closer of the wrong fence character.
 > - Criterion `surrounding-prose` [test]: Change the rationale before a directive while keeping its body fixed. The resulting declaration and its criteria stay the same. Change a quoted intent inside the body and check that the kind receives the revised intent.
 
 | Opening line | How Bloom reads the body |
@@ -134,7 +144,7 @@ Bloom sections can live beside implementation code, including in Rust doc commen
 > **`A-rust-comment-declarations`**: **Rust line comments can contain Bloom sections**
 > Property: In a `.rs` file, Bloom reads sections from consecutive comment-only lines introduced by `//` or `///`. After removing each line’s leading indentation, comment prefix, and at most one following space, it interprets Bloom openers, selectors, bodies, and closing lines as in Markdown. It preserves the remaining indentation and maps declaration locations back to the Rust source. Only actual Rust line comments are eligible. A section must close within its consecutive run of comment lines.
 > Authority: `R-project-sources`
-> - Criterion `comment-forms` [test]: Embed the same declaration using `//` and `///`, with each of the unqualified, flora, and kind selectors. Obtain the same declaration as from the corresponding Markdown section. Also accept a section whose lines mix the two supported prefixes.
+> - Criterion `comment-forms` [test]: Embed the same declaration using both colon and backtick fences under `//` and `///`, with each of the unqualified, flora, and kind selectors. Obtain the same declaration as from the corresponding Markdown section. Also accept a section whose lines mix the two supported prefixes.
 > - Criterion `body-preservation` [test]: Indent a comment block inside a Rust module and include nested declaration indentation, a comment-only blank line, and a Bloom `//` comment after the Rust comment prefix. Check that prefix removal preserves the declaration body and paragraph boundaries. Repeat with LF and CRLF line endings.
 > - Criterion `lexical-scope` [test]: Put apparent comment sections inside ordinary strings, multiline raw strings, and block comments. Discover none of them. Ignore ordinary Rust code and comment prose outside Bloom sections; discover two successive complete sections exactly once each.
 > - Criterion `section-boundary` [test]: Interrupt an open section with Rust code, a physically blank line without a comment prefix, or end of file. Report an unclosed section rather than joining separate comment runs. Reject a nested Bloom opener using the same rule as Markdown.
@@ -156,3 +166,7 @@ For example, a Rust source file can contain:
 Replacing the outer `///` prefixes with `//` gives an ordinary-comment section with the same declaration. A blank line inside a section still needs its comment prefix. Comment prose outside sections is not a Bloom declaration.
 
 This source form supports comment-only `//` and `///` lines; trailing comments after Rust code, `//!`, block comments, and `#[doc = ...]` attributes are not declaration sources. It does not restrict declarations to Rust kinds: the enclosing `Bloom.toml` selects the available flora as usual. Placement in a doc comment does not by itself establish correspondence with the documented Rust item; the declaration’s kind still determines how its subject is identified.
+
+## Markdown grammar positions
+
+The grammar vocabulary's [`:markdown` construct](grammar.md#A-markdown-grammar) accepts one line or a framed block with common indentation removed. A qualified Markdown-bodied section such as an Anchorbook record uses its explicit fence extent and can parse `:markdown*` without balancing braces in ordinary prose. This does not make arbitrary bare Markdown a Bloom declaration. Recognition of Markdown blocks within the outer cover grammar for bare declarations must preserve the independence of paragraph segmentation; the exact integration is recorded as an open grammar-boundary question in the roadmap.

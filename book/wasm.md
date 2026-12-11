@@ -27,8 +27,8 @@ wit flora-contract {
 :::
 ```
 
-`wasm.wit` chooses the grammar. `flora-contract` names one Bloom declaration, and `bloom:flora` names the WIT package it describes. The concrete fragment lets a verifier look for the `check-context` resource. The surrounding rationale explains why the resource exists. Checking the borrowing guarantee also requires inspecting the `check` signature.
+`wasm.wit` chooses the grammar. `flora-contract` names one Bloom declaration, and `bloom:flora` names the WIT package it describes. The concrete fragment lets a verifier look for the `check-context` resource. The surrounding rationale explains why the resource exists. Checking the borrowing guarantee also requires inspecting the `assess` signature.
 
 A `.wit` file could identify the declaration with a comment such as `// bloom: flora-contract`. That spelling is illustrative. The verifier first resolves the correspondence, then checks the content. For example, changing the Bloom resource specification to `resource check-context { ''operations for gathering evidence during this check'' }` would give the verifier a question about those operations. The Bytecode Alliance’s [Tree-sitter WIT grammar](https://github.com/bytecodealliance/tree-sitter-wit) is a starting point for the concrete syntax.
 
-This example describes part of Bloom’s interface using Bloom itself. Anchor Book suggests another possibility: an anchor already names a property, cites its authority, and carries criteria. An Anchor Book flora could give an anchor a kind and expose its authority references as labeled links. How its criteria would participate in Bloom verification is an open design question.
+This example describes part of Bloom's interface using Bloom itself. The [Anchorbook flora](anchorbook-flora.md) similarly interprets Markdown records as declarations, exposes authority links, and assesses well-formedness and written criteria.

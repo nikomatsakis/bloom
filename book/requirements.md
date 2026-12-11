@@ -1,5 +1,9 @@
 # Requirements
 
+> **`R-rust-flora-sdk`**: **Flora authors can implement components and typed agent assessments in Rust**
+> Statement: Provide a Rust SDK in which authors implement ordinary traits for flora, kinds, declarations, and criteria while the SDK hides generated WebAssembly bindings and resource tables. Expose host-provided identity allocation, parsed inputs, graph operations, assessment, presentation, and typed agent requests whose JSON Schema is generated with `schemars` and whose answers are deserialized with Serde. Support revision and resource finalization while preserving host errors and leaving criterion satisfaction to the flora implementation.
+> Source: The language-integration design and the agreed typed wrapper around the WIT agent protocol.
+
 > **`R-project-sources`**: **Authors choose where Bloom reads the project’s declarations**
 > Statement: Accept standalone Bloom sources, Markdown sources, and Bloom sections in Rust `//` and `///` comments under configured source directories, interpreting each discovered file once using its nearest enclosing manifest. In standalone files, authors can mix bare declarations with directives selecting a flora or kind, add line comments, and document individual declarations. Use blank lines outside balanced groups and opaque literals to separate bare declaration paragraphs, keeping more deeply indented continuation lines with the paragraph they follow, in standalone files and in unqualified Bloom sections in Markdown or Rust comments. The unqualified opener is not permitted in standalone Bloom files. When a section names a flora or a kind, its selected grammar determines the declaration boundaries. Bloom sections cannot nest.
 > Source: The project layout centered on `Bloom.toml`.
@@ -13,11 +17,11 @@
 > Source: The proposed `bloom` executable and the `habeas` evidence workflow.
 
 > **`R-markdown-specification`**: **Authors can explain a design alongside the declarations that specify it**
-> Statement: Let authors embed Bloom declarations in Markdown, with kind inference and an optional flora or kind selector. Preserve the distinction between explanatory prose and intent expressed inside a declaration.
+> Statement: Let authors embed Bloom declarations in Markdown, with kind inference and an optional flora or kind selector. Preserve the distinction between explanatory prose and intent expressed inside a declaration. Let any declaration list end with a file-local named extension point and let authors append contributions across passages and files using `:in`. Contributions belong to the destination owner, ordered by lexical source path and then source position.
 > Source: The design of Markdown as Bloom’s authoring surface.
 
 > **`R-flora-vocabulary`**: **Flora authors define the vocabulary of a specification**
-> Statement: Bloom must let authors specify a system using declarations whose syntax, relationships, and validation criteria come from kinds supplied by flora plugins. Every program has access to the core flora, its named requirements, and its `#code` tag. Authors can provide their own flora without changing the Bloom executable.
+> Statement: Bloom must let authors specify a system using declarations whose syntax, relationships, and validation criteria come from kinds supplied by flora plugins. Every program has access to the core flora, its named requirements, its `flora`, `context`, and `declaration-kind` declaration kinds for specifying flora implementations, and its `#code` context. Authors can provide their own flora without changing the Bloom executable.
 > Source: Bloom's design as a metastructure for specification, with declaration vocabularies defined by WebAssembly components.
 
 > **`R-blossoming`**: **Flora authors can express one kind in terms of others**
@@ -25,15 +29,15 @@
 > Source: The Bloom design choice that blossoming is an optional capability of a kind.
 
 > **`R-cross-flora-contexts`**: **Flora authors can open a grammar context to declarations from other flora**
-> Statement: A flora author can describe which kinds fit an item list by their tags. Another flora can contribute a matching kind without an edit to the enclosing grammar. Authors can write quoted intent in every item list regardless of its predicate.
-> Source: The design of `paragraphs[P]` as a context shared across flora.
+> Statement: A flora author can describe which kinds fit an item list by selecting one context; kinds may advertise several contexts. A context describes where declarations appear and what they constrain, including the values their enclosing declaration supplies when instantiating them from selected parses. Another flora can contribute a matching kind without an edit to the enclosing grammar. Authors can write quoted intent in every item list regardless of its selected context.
+> Source: The design of `paragraphs[#context]` as a context shared across flora.
 
 > **`R-verification-graph`**: **Bloom programs can be verified through trust-but-verify**
 > Statement: Preserve each declaration, its relationships to other declarations, and its criteria when representing a program in trust-but-verify.
 > Source: The choice of [trust-but-verify](https://crates.io/crates/trust-but-verify) as Bloom's verification library and its node, labeled-edge, and criterion model.
 
 > **`R-rust-declaration-intent`**: **Authors can specify Rust declarations at mixed levels of detail**
-> Statement: Let authors use Rust declaration syntax for the structure they know and intention expressions for details they want to describe in words. Function bodies admit both intent expressions and items tagged with the core flora’s `#code`.
+> Statement: Let authors use Rust declaration syntax for the structure they know and intention expressions for details they want to describe in words. Function bodies admit both intent expressions and items supporting the core flora’s `#code`. Let a Rust source comment identify the Bloom declaration implemented by a struct.
 > Source: The Rust flora design for combining top-level Rust declarations with natural-language specification.
 
 > **`R-field-coverage`**: **Authors control whether a struct specification is exhaustive**
@@ -56,14 +60,28 @@
 > Statement: Let each declaration kind present its instances as Markdown or HTML and declare needed styles and scripts. Hosts must compose those presentations into pages with shared resources and per-occurrence initialization, or report incompatibility. Rendering must work independently of verification evidence and results.
 > Source: Embedding Bloom declarations in mdBook, including diagrams that require page-level resources.
 
+> **`R-declaration-links`**: **Artifacts can identify the declarations they support**
+> Statement: Let fenced link directives in Markdown and source comments link existing owning outline nodes to declarations through explicit file paths and declaration paths, defaulting to workspace-relative resolution with `./` and `../` opting into resolution relative to the referring file. Support colon and backtick directive fences. Preserve each link’s source NodeId, options, and body and ask the target declaration instance to validate the association during loading with host access to the source. Keep satisfaction of the declaration’s criteria a separate question. Allow a bare declaration name when it has exactly one match across the project, and provide separate lookup returning all declarations with a given name. Expose host-owned inspection views rather than resources owned by other flora. Allow references to addressable products of blossoming without requiring source text for those products.
+> Source: The configuration correspondence example and the design discussion of paths, escaping, fenced links, and blossomed children.
+
 ## Design decisions
 
+> **`D-declaration-addresses`**: **Keep declaration addresses distinct from artifact outline selectors**
+> Choice: Use either a bare name with exactly one project-wide match or a file path including its extension, a colon, and a dotted declaration path. Paths are workspace-relative unless prefixed with `./` or `../`, which select the referring file’s directory. Bloom names, option names, and declaration-path components match `[A-Za-z_][A-Za-z0-9_-]*`. Backslash escapes the next character. Blossoming extends a parent’s declaration path with stable child components. List contributions are buds addressed beneath their destination owner, not roots in the contributing file; retain their physical source locations separately. Keep declaration nodes distinct from outline nodes, whose addresses use artifact paths and language-specific selectors.
+> Requirements: `R-declaration-links`; `R-verification-graph`; `R-blossoming`
+> Rationale: A reference exposes the source file directly and can identify source-free blossoms. Declaration identity does not depend on fitting a language’s outline-selector model.
+> Alternatives:
+> - Derive dotted namespaces from filenames or let authors configure namespace roots. This adds naming rules and configuration before the project needs them.
+> - Give every declaration an outline node. Synthesized declarations and blossom paths need identities without source spans or language selectors.
+> Reconsider when: File moves or cross-workspace references require an explicit abstraction beyond workspace-relative source paths.
+
+
 > **`D-flora-grammar-format`**: **Exchange kind grammars as Bloom-defined JSON**
-> Choice: Use Tree-sitter’s `grammar.json` as the base syntax and reserve the `paragraphs[` prefix in symbol references for Bloom predicates. Bloom owns the dialect and lowers these references when composing grammars.
+> Choice: Use Tree-sitter’s `grammar.json` as the base syntax and reserve the `paragraphs[` prefix in symbol references for Bloom declaration lists selecting a single context. Bloom owns the dialect and lowers these references when composing grammars. The author-facing grammar vocabulary also supports singular declaration embedding and Markdown units; their exact JSON encoding remains to be finalized without changing these semantics.
 > Requirements: `R-flora-vocabulary`; `R-cross-flora-contexts`
 > Rationale: A flora author can express a context at its use site. The component can transmit a single grammar value before it knows which other flora will supply matching items.
 > Alternatives:
-> - A side table pairs placeholder rule names with separately encoded predicates. Authors or tooling would need to keep the two in sync.
+> - A side table pairs placeholder rule names with separately encoded context references. Authors or tooling would need to keep the two in sync.
 > Reconsider when: A new composition feature cannot be expressed unambiguously through a reserved symbol reference.
 
 > **`D-presentation-resources`**: **Separate declaration content from page resources and initialization**
@@ -74,3 +92,11 @@
 > - Return a complete HTML document for each declaration. This does not compose into an existing chapter.
 > - Embed all styles and scripts in every fragment. This duplicates shared libraries and hides version conflicts and initialization ordering from the host.
 > Reconsider when: A supported target needs presentation resources that the fragment/resource/initialization split cannot express.
+
+> **`R-grammar-vocabulary`**: **Authors describe Bloom grammars with declarations**
+> Statement: The core flora supplies an EBNF-esque grammar vocabulary with terminal and nonterminal buds, enough to describe Tree-sitter grammars and Bloom-specific embedding. Every kind can be used as an implicit context accepting that kind. Support singular declaration embedding, declaration lists, and line or delimited-block Markdown with common indentation removed. Grammar boundaries do not redefine Bloom's outer paragraph segmentation.
+> Source: Self-specification of the grammar declaration kind and Markdown-bodied Anchorbook records.
+
+> **`R-anchorbook-vocabulary`**: **Anchor Book records participate in Bloom without losing their obligations**
+> Statement: An Anchorbook flora supplies anchor, requirement, and decision kinds with Markdown bodies interpreted by the flora. Preserve record names, properties, authorities, and executable verification obligations. Anchors expose a well-formed criterion for authority resolution and authority-kind checks, along with their written criteria. Reading a record or rendering it does not satisfy those criteria.
+> Source: Bootstrapping the Bloom book using its own declarations.
